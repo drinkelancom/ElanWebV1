@@ -15,7 +15,7 @@ export const STOCKISTS_CLAIM = '600+'
 export const STOCKISTS_CLAIM_NL = 'ruim 600'
 export const STOCKISTS_CLAIM_EN = 'over 600'
 
-// Het aantal steden werkt hetzelfde: de lijst hieronder telt er nu 48, dus
+// Het aantal steden werkt hetzelfde: de lijst hieronder telt er nu 49, dus
 // "ruim veertig" blijft kloppen als er een adres bij komt. Naar boven bijstellen
 // mag pas als de lijst dat ook laat zien.
 export const CITIES_CLAIM_NL = 'ruim veertig steden'
@@ -1596,6 +1596,58 @@ export const locations = [
     address: 'Grote Markt 75, 3311 BG',
     lat: 51.816616,
     lng: 4.666796,
+    type: 'store',
+  },
+  {
+    // Bron schrijft Biezenkamp; de BAG kent het adres als De Biezenkamp 5.
+    id: 'nl-jumbo-biezenkamp-leusden',
+    name: 'Jumbo Biezenkamp',
+    country: 'Netherlands',
+    city: 'Leusden',
+    address: 'De Biezenkamp 5, 3831 JA',
+    lat: 52.137368,
+    lng: 5.427719,
+    type: 'store',
+  },
+  {
+    id: 'nl-neofood-schiedam',
+    name: 'Neofood',
+    country: 'Netherlands',
+    city: 'Schiedam',
+    address: 'Strickledeweg 53, 3125 AT',
+    lat: 51.926463,
+    lng: 4.412363,
+    type: 'store',
+  },
+  {
+    id: 'nl-budget-supermarkt-spijkenisse',
+    name: 'Budget Supermarkt',
+    country: 'Netherlands',
+    city: 'Spijkenisse',
+    address: 'Nieuwstraat 194, 3201 EE',
+    lat: 51.849813,
+    lng: 4.328679,
+    type: 'store',
+  },
+  {
+    // Bron schrijft Prins Bernardplein; de BAG spelt Prins Bernhardplein.
+    id: 'nl-toko-de-waag-utrecht',
+    name: 'Toko De Waag',
+    country: 'Netherlands',
+    city: 'Utrecht',
+    address: 'Prins Bernhardplein 54, 3555 AL',
+    lat: 52.115026,
+    lng: 5.082669,
+    type: 'store',
+  },
+  {
+    id: 'nl-jumbo-zoeterwoude',
+    name: 'Jumbo Zoeterwoude',
+    country: 'Netherlands',
+    city: 'Zoeterwoude',
+    address: 'Molenplein 1, 2382 BT',
+    lat: 52.144072,
+    lng: 4.516057,
     type: 'store',
   },
 ]
