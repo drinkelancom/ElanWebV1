@@ -58,3 +58,9 @@ export function readJson(req) {
   }
   return req.body || {}
 }
+
+/* De echte foutmelding, alleen in de testomgeving (nooit in productie). */
+export function debugDetail(err) {
+  if (!shopConfig().enabled) return {}
+  return { detail: String(err?.message || err).replace(/postgres(ql)?:\/\/\S+/g, '[url]').slice(0, 300) }
+}

@@ -13,7 +13,7 @@
  */
 
 import { randomBytes } from 'node:crypto'
-import { requireShop, shopConfig, sendJson, readJson } from './_shop.js'
+import { requireShop, shopConfig, sendJson, readJson, debugDetail } from './_shop.js'
 import { getSql } from './_db.js'
 import { quote } from './_pricing.js'
 
@@ -106,7 +106,7 @@ export default async function handler(req, res) {
     const [row] = await sql`
       WITH c AS (
         INSERT INTO customers (email, first_name, last_name, phone, newsletter)
-        VALUES (${c.email}, ${c.firstName}, ${c.lastName}, ${c.phone}, ${input.newsletter})
+        VALUES (${c.email}, ${c.firstName}, ${c.lastName}, ${c.phone}, ${input.newsletter}::boolean)
         ON CONFLICT (email) DO UPDATE SET
           first_name = EXCLUDED.first_name,
           last_name  = EXCLUDED.last_name,
@@ -117,10 +117,10 @@ export default async function handler(req, res) {
         INSERT INTO orders (customer_id, delivery_method, ship_name, ship_street, ship_house_number,
                             ship_house_addition, ship_postcode, ship_city,
                             subtotal_cents, shipping_cents, total_cents, vat_cents, test_mode)
-        SELECT c.id, ${delivery}, ${c.firstName + ' ' + c.lastName},
-               ${bezorgen ? a.street : null}, ${bezorgen ? a.houseNumber : null},
-               ${bezorgen ? a.addition : null}, ${bezorgen ? a.postcode : null}, ${bezorgen ? a.city : null},
-               ${totals.subtotal}, ${totals.shipping}, ${totals.total}, ${totals.vat}, true
+        SELECT c.id, ${delivery}::text, ${c.firstName + ' ' + c.lastName}::text,
+               ${bezorgen ? a.street : null}::text, ${bezorgen ? a.houseNumber : null}::text,
+               ${bezorgen ? a.addition : null}::text, ${bezorgen ? a.postcode : null}::text, ${bezorgen ? a.city : null}::text,
+               ${totals.subtotal}::int, ${totals.shipping}::int, ${totals.total}::int, ${totals.vat}::int, true
         FROM c
         RETURNING id, number
       ), i AS (
@@ -135,13 +135,13 @@ export default async function handler(req, res) {
         SELECT o.id, 'geplaatst', 'Bestelling geplaatst via de webshop' FROM o
       ), p AS (
         INSERT INTO payments (order_id, provider, provider_ref, status, amount_cents, test_mode)
-        SELECT o.id, 'nep', ${ref}, 'open', ${totals.total}, true FROM o
+        SELECT o.id, 'nep', ${ref}::text, 'open', ${totals.total}::int, true FROM o
       )
       SELECT number FROM o`
 
     sendJson(res, 201, { number: row.number, ref, paymentUrl: `/#/shop/betalen?ref=${encodeURIComponent(ref)}` })
   } catch (err) {
     console.error('shop-order', err)
-    sendJson(res, 500, { error: 'Bestellen lukte niet, probeer het opnieuw' })
+    sendJson(res, 500, { error: 'Bestellen lukte niet, probeer het opnieuw', ...debugDetail(err) })
   }
 }

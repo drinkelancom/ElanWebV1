@@ -9,7 +9,7 @@
  * die nog open staat kan veranderen, dus twee keer klikken boekt niets dubbel.
  */
 
-import { requireShop, sendJson, readJson } from './_shop.js'
+import { requireShop, sendJson, readJson, debugDetail } from './_shop.js'
 import { getSql } from './_db.js'
 
 const OUTCOMES = {
@@ -72,7 +72,7 @@ export default async function handler(req, res) {
           RETURNING product, delta
         ), e AS (
           INSERT INTO order_events (order_id, type, message)
-          SELECT id, ${'betaling-' + outcome}, ${o.message} FROM o
+          SELECT id, ${'betaling-' + outcome}::text, ${o.message}::text FROM o
           UNION ALL
           SELECT o.id, 'voorraad', 'Voorraad afgeboekt: ' || string_agg(s.product || ' ' || s.delta, ', ')
           FROM o, s GROUP BY o.id
@@ -87,6 +87,6 @@ export default async function handler(req, res) {
     sendJson(res, 405, { error: 'Alleen GET of POST' })
   } catch (err) {
     console.error('shop-payment', err)
-    sendJson(res, 500, { error: 'Er ging iets mis, probeer het opnieuw' })
+    sendJson(res, 500, { error: 'Er ging iets mis, probeer het opnieuw', ...debugDetail(err) })
   }
 }
