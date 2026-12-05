@@ -1884,3 +1884,6 @@ ul { list-style: none; }
   box-shadow: 0 14px 30px -10px rgba(81, 184, 62, 0.6);
 }
 .sc-pill:hover { background: var(--green-dark); }
+@media (min-width: 900px) {
+  .sc-grid > .sc-side { position: sticky; top: 100px; }
+}
