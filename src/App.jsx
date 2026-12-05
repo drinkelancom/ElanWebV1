@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
-import { images, videos, socialFeedImages, WEB3FORMS_KEY, reviews, GOOGLE_REVIEW_URL, SITE_URL } from './data.js'
+import { images, videos, socialFeedImages, WEB3FORMS_KEY, reviews, GOOGLE_REVIEW_URL, SITE_URL, SHOP_TEST } from './data.js'
 import { useLang } from './lang.jsx'
 import BottleScroll from './BottleScroll.jsx'
 import LazyVideo from './LazyVideo.jsx'
@@ -61,6 +61,7 @@ function GoogleIcon({ className }) {
 
 const FindUs = lazy(() => import('./FindUs.jsx'))
 const Shop = lazy(() => import('./Shop.jsx'))
+const Beheer = lazy(() => import('./Beheer.jsx'))
 
 /* Lichte hash-routing */
 function useHashRoute() {
@@ -1258,6 +1259,15 @@ export default function App() {
   useScrollReveal(route)
   useDepth(route)
   useScrollBar(route)
+
+  // Beheer van de webshop: alleen in de testomgeving (zie data.js).
+  if (SHOP_TEST && hash.startsWith('#/beheer')) {
+    return (
+      <Suspense fallback={<div className="globe-loading">Laden…</div>}>
+        <Beheer hash={hash} />
+      </Suspense>
+    )
+  }
 
   if (hash.startsWith('#/find-us')) {
     return (

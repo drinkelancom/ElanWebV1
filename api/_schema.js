@@ -166,6 +166,25 @@ INSERT INTO products (slug, sku, name, price_cents, compare_cents, sold_online, 
   ('elan-abo',     'ELAN-ABO',     'ÉLAN Abonnement',           2795, NULL, false, false, 0),
   ('elan-1l',      'ELAN-1L',      'ÉLAN 1 liter',              NULL, NULL, false, false, 0)
 ON CONFLICT (slug) DO NOTHING;
+
+-- Fase 2: beheer-login. Sessies staan in de database (alleen de hash van het
+-- token), zodat er geen extra geheime sleutel nodig is. Na 5 foute pogingen
+-- gaat een account 15 minuten op slot.
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS failed_logins integer NOT NULL DEFAULT 0;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS locked_until timestamptz;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash  text PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  expires_at  timestamptz NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status);
+CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
+CREATE INDEX IF NOT EXISTS stock_movements_product_idx ON stock_movements (product);
 `
 
 /* De Neon-driver neemt één statement per keer: commentaar weg, splitsen op ';'.
