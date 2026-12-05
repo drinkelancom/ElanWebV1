@@ -41,8 +41,20 @@ export function mollieTestKey() {
 /* Voor elk shop-endpoint: false betekent dat er al een 404 is verstuurd. */
 export function requireShop(res) {
   if (shopConfig().enabled) return true
-  res.statusCode = 404
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.end(JSON.stringify({ error: 'Niet gevonden' }))
+  sendJson(res, 404, { error: 'Niet gevonden' })
   return false
+}
+
+export function sendJson(res, status, body) {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store')
+  res.end(JSON.stringify(body))
+}
+
+export function readJson(req) {
+  if (typeof req.body === 'string') {
+    try { return JSON.parse(req.body) } catch { return {} }
+  }
+  return req.body || {}
 }

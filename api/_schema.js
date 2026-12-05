@@ -1,3 +1,11 @@
+/* Databaseschema van de webshop, als module zodat zowel het setup-endpoint
+ * (api/shop-setup.js) als het lokale script (scripts/db-setup.mjs) het
+ * gebruiken. Alles is IF NOT EXISTS / ON CONFLICT: opnieuw draaien kan geen
+ * kwaad. Wijzig je een tabel later, voeg dan een ALTER ... IF NOT EXISTS toe
+ * onderaan, nooit een DROP.
+ */
+
+export const SCHEMA_SQL = `
 -- Database van de ÉLAN-webshop (Postgres).
 -- Opnieuw draaien kan geen kwaad: alles is IF NOT EXISTS / ON CONFLICT.
 -- Bedragen staan in centen (integer), nooit als kommagetal.
@@ -158,3 +166,16 @@ INSERT INTO products (slug, sku, name, price_cents, compare_cents, sold_online, 
   ('elan-abo',     'ELAN-ABO',     'ÉLAN Abonnement',           2795, NULL, false, false, 0),
   ('elan-1l',      'ELAN-1L',      'ÉLAN 1 liter',              NULL, NULL, false, false, 0)
 ON CONFLICT (slug) DO NOTHING;
+`
+
+/* De Neon-driver neemt één statement per keer: commentaar weg, splitsen op ';'.
+   Daarom staan er geen puntkomma's binnen een statement. */
+export function schemaStatements() {
+  return SCHEMA_SQL
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean)
+}

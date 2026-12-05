@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Header, Footer } from './App.jsx'
-import { productMeta, WEB3FORMS_KEY } from './data.js'
+import { productMeta, WEB3FORMS_KEY, SHOP_TEST } from './data.js'
+import { CartBuyBlock, CartPill, CartPage, CheckoutPage, PayPage, OrderPage } from './ShopCheckout.jsx'
 import { euro } from './content.js'
 import { useLang } from './lang.jsx'
 
@@ -118,6 +119,7 @@ function ExternalBuyBlock({ product }) {
 
 function BuyBlock({ product }) {
   const { t } = useLang()
+  if (SHOP_TEST && product.shopOnline) return <CartBuyBlock product={product} />
   if (product.buyMode === 'external' && product.buyUrl) return <ExternalBuyBlock product={product} />
   if (product.buyMode === 'reseller') return <ResellerBlock />
   if (product.buyMode === 'preorder') return <PreorderBlock product={product} />
@@ -253,10 +255,19 @@ function ProductDetail({ product }) {
 }
 
 /* ---------- Root ---------- */
+/* Pagina's van de webshop-testomgeving; alleen als SHOP_TEST aan staat. */
+const CHECKOUT_ROUTES = {
+  winkelwagen: CartPage,
+  afrekenen: CheckoutPage,
+  betalen: PayPage,
+  bestelling: OrderPage,
+}
+
 export default function Shop({ hash = '' }) {
   const { t } = useLang()
   const slug = hash.replace(/^#\/shop\/?/, '').split('?')[0]
-  const base = slug ? t.products.find((p) => p.slug === slug) : null
+  const CheckoutRoute = SHOP_TEST ? CHECKOUT_ROUTES[slug] : null
+  const base = slug && !CheckoutRoute ? t.products.find((p) => p.slug === slug) : null
   const product = base ? withMeta(base) : null
   useScrollTop(hash)
   useLocalReveal(hash)
@@ -264,10 +275,11 @@ export default function Shop({ hash = '' }) {
   return (
     <>
       <div className="grain" aria-hidden />
-      <Header forceSolid={!!product} />
+      <Header forceSolid={!!product || !!CheckoutRoute} />
       <main className="shop-main">
-        {product ? <ProductDetail product={product} /> : <ShopLanding />}
+        {CheckoutRoute ? <CheckoutRoute hash={hash} /> : product ? <ProductDetail product={product} /> : <ShopLanding />}
       </main>
+      {SHOP_TEST && slug !== 'winkelwagen' && slug !== 'afrekenen' && slug !== 'betalen' && <CartPill />}
       <Footer />
     </>
   )

@@ -2,11 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { LangProvider } from './lang.jsx'
+import { SHOP_TEST } from './data.js'
 import './styles.css'
 
 /* Alleen in de testomgeving van de webshop (VITE_SHOP_ENABLED=true op de
    preview van de branch `webshop`). Op www.drinkelan.com staat hij nooit. */
-const SHOP_TEST = import.meta.env.VITE_SHOP_ENABLED === 'true'
 
 function TestBadge() {
   return (
