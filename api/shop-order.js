@@ -98,7 +98,7 @@ export default async function handler(req, res) {
       lines.push({ ...p, quantity: qty })
     }
 
-    const totals = quote(lines, input.delivery)
+    const totals = quote(lines.map((l) => ({ unit_price_cents: l.price_cents, quantity: l.quantity, vat_rate: l.vat_rate })), input.delivery)
     const ref = 'nep_' + randomBytes(18).toString('base64url')
     const { customer: c, address: a, delivery } = input
     const bezorgen = delivery === 'bezorgen'
