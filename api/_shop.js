@@ -8,7 +8,9 @@
  *   SHOP_ENABLED           — 'true' zet de shop-endpoints aan
  *   SHOP_PREVIEW_PASSWORD  — wachtwoord voor de hele preview (middleware.js)
  *   DATABASE_URL           — Postgres-testdatabase (Neon via Vercel)
- *   MOLLIE_API_KEY         — alleen een testsleutel (begint met test_)
+ *   PAYMENT_PROVIDER       — leeg = 'nep': een nagebootste betaalpagina, geen
+ *                            account nodig. Later 'mollie' of 'stripe'.
+ *   MOLLIE_API_KEY         — alleen nodig bij 'mollie'; alleen testsleutels (test_)
  *   VITE_SHOP_ENABLED      — 'true' toont de testbalk en later de winkelwagen
  */
 
@@ -17,6 +19,7 @@ export function shopConfig() {
   const mollieKey = process.env.MOLLIE_API_KEY || ''
   return {
     env,
+    paymentProvider: process.env.PAYMENT_PROVIDER || 'nep',
     enabled: process.env.SHOP_ENABLED === 'true' && env !== 'production',
     hasDatabase: Boolean(process.env.DATABASE_URL),
     hasMollieKey: Boolean(mollieKey),
