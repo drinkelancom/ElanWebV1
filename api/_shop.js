@@ -1,0 +1,45 @@
+/* Gedeelde instellingen en veiligheidsgrenzen van de webshop.
+ *
+ * De shop staat alleen aan als SHOP_ENABLED=true én het geen productie is.
+ * Productie is hier hard uitgezet: live gaan vraagt een bewuste
+ * codewijziging, niet alleen een variabele in Vercel.
+ *
+ * Environment variables (alleen op de preview van de branch `webshop`):
+ *   SHOP_ENABLED           — 'true' zet de shop-endpoints aan
+ *   SHOP_PREVIEW_PASSWORD  — wachtwoord voor de hele preview (middleware.js)
+ *   DATABASE_URL           — Postgres-testdatabase (Neon via Vercel)
+ *   MOLLIE_API_KEY         — alleen een testsleutel (begint met test_)
+ *   VITE_SHOP_ENABLED      — 'true' toont de testbalk en later de winkelwagen
+ */
+
+export function shopConfig() {
+  const env = process.env.VERCEL_ENV || 'development'
+  const mollieKey = process.env.MOLLIE_API_KEY || ''
+  return {
+    env,
+    enabled: process.env.SHOP_ENABLED === 'true' && env !== 'production',
+    hasDatabase: Boolean(process.env.DATABASE_URL),
+    hasMollieKey: Boolean(mollieKey),
+    mollieTestKey: mollieKey.startsWith('test_'),
+    mollieLiveKey: mollieKey.startsWith('live_'),
+  }
+}
+
+/* Geeft de Mollie-sleutel alleen terug als het een testsleutel is. Een
+   live-sleutel in de testomgeving is een fout, geen keuze. */
+export function mollieTestKey() {
+  const key = process.env.MOLLIE_API_KEY || ''
+  if (!key.startsWith('test_')) {
+    throw new Error('MOLLIE_API_KEY ontbreekt of is geen testsleutel (test_...)')
+  }
+  return key
+}
+
+/* Voor elk shop-endpoint: false betekent dat er al een 404 is verstuurd. */
+export function requireShop(res) {
+  if (shopConfig().enabled) return true
+  res.statusCode = 404
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.end(JSON.stringify({ error: 'Niet gevonden' }))
+  return false
+}
