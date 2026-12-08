@@ -29,6 +29,7 @@ async function api(actie, { method = 'GET', body, params = {} } = {}) {
 }
 
 const eur = (c) => '€ ' + ((c || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+const postcode = (p) => String(p || '').replace(/^(\d{4})\s?([A-Za-z]{2})$/, (_, n, l) => `${n} ${l.toUpperCase()}`)
 const datum = (d) => (d ? new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const tijd = (d) => (d ? new Date(d).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -345,13 +346,13 @@ function Bestelling({ nummer, me }) {
                     <p><strong>{o.first_name} {o.last_name}</strong></p>
                     <p><a href={`mailto:${o.email}`}>{o.email}</a></p>
                     {o.phone && <p>{o.phone}</p>}
-                    <p className="bh-muted">{o.klant_bestellingen}e bestelling · totaal besteed {eur(o.klant_besteed)}{o.newsletter ? ' · nieuwsbrief ja' : ''}</p>
+                    <p className="bh-muted">{o.klant_bestellingen > 0 ? `${o.klant_bestellingen}e bestelling · ` : ''}totaal besteed {eur(o.klant_besteed)}{o.newsletter ? ' · nieuwsbrief ja' : ''}</p>
                     <a href={`#/beheer/klant/${o.customer_id}`}>Klantkaart openen →</a>
                   </section>
                   <section className="bh-card">
                     <h2>{o.delivery_method === 'bezorgen' ? 'Bezorging' : 'Ophalen'}</h2>
                     {o.delivery_method === 'bezorgen' ? (
-                      <p>{o.ship_name}<br />{o.ship_street} {o.ship_house_number}{o.ship_house_addition ? ` ${o.ship_house_addition}` : ''}<br />{o.ship_postcode} {o.ship_city}<br />Nederland</p>
+                      <p>{o.ship_name}<br />{o.ship_street} {o.ship_house_number}{o.ship_house_addition ? ` ${o.ship_house_addition}` : ''}<br />{postcode(o.ship_postcode)} {o.ship_city}<br />Nederland</p>
                     ) : <p>Klant haalt op; adres en tijd per mail afspreken.</p>}
                     <p className="bh-muted">Verzendlabel en track & trace komen in fase 4.</p>
                   </section>

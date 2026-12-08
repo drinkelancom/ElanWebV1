@@ -9,6 +9,13 @@ import './styles.css'
    preview van de branch `webshop`). Op www.drinkelan.com staat hij nooit. */
 
 function TestBadge() {
+  const [hash, setHash] = React.useState(window.location.hash)
+  React.useEffect(() => {
+    const on = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  if (hash.startsWith('#/beheer')) return null  // het beheer heeft een eigen testbalk
   return (
     <div role="status" style={{
       position: 'fixed', left: 16, bottom: 16, zIndex: 9999,

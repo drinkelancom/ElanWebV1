@@ -1911,7 +1911,7 @@ ul { list-style: none; }
 
 .bh-main { flex: 1; min-width: 0; padding: 20px clamp(16px, 3vw, 40px) 60px; }
 .bh-testbar {
-  margin: 0 0 20px; display: inline-block; font-size: 13px; font-weight: 600;
+  margin: 0 0 20px; display: block; width: fit-content; font-size: 13px; font-weight: 600;
   background: #fbe9c6; color: #6b4a07; padding: 4px 12px; border-radius: 999px;
 }
 .bh-h1 { font-family: 'Zodiak', Georgia, serif; font-weight: 800; font-size: clamp(28px, 3vw, 38px); margin: 0 0 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

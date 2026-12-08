@@ -149,7 +149,7 @@ async function orderList(sql, { status = '', q = '', limit = 100 } = {}) {
 async function orderDetail(sql, number) {
   const [order] = await sql`
     SELECT o.*, c.first_name, c.last_name, c.email, c.phone, c.newsletter,
-           (SELECT COUNT(*) FROM orders x WHERE x.customer_id = o.customer_id)::int AS klant_bestellingen,
+           (SELECT COUNT(*) FROM orders x WHERE x.customer_id = o.customer_id AND x.status = ANY(${PAID}) AND x.created_at <= o.created_at)::int AS klant_bestellingen,
            (SELECT COALESCE(SUM(total_cents), 0) FROM orders x WHERE x.customer_id = o.customer_id AND x.status = ANY(${PAID}))::int AS klant_besteed
     FROM orders o JOIN customers c ON c.id = o.customer_id
     WHERE o.number = ${number}::int`
@@ -225,7 +225,7 @@ async function customerList(sql, q = '') {
   const zoek = q ? `%${q.toLowerCase()}%` : null
   return sql`
     SELECT c.id, c.email, c.first_name, c.last_name, c.phone, c.newsletter, c.created_at,
-           COUNT(o.id)::int AS bestellingen,
+           COUNT(o.id) FILTER (WHERE o.status = ANY(${PAID}))::int AS bestellingen,
            COALESCE(SUM(o.total_cents) FILTER (WHERE o.status = ANY(${PAID})), 0)::int AS besteed,
            MAX(o.created_at) AS laatste
     FROM customers c LEFT JOIN orders o ON o.customer_id = c.id

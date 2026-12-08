@@ -74,8 +74,8 @@ export default async function handler(req, res) {
           INSERT INTO order_events (order_id, type, message)
           SELECT id, ${'betaling-' + outcome}::text, ${o.message}::text FROM o
           UNION ALL
-          SELECT o.id, 'voorraad', 'Voorraad afgeboekt: ' || string_agg(s.product || ' ' || s.delta, ', ')
-          FROM o, s GROUP BY o.id
+          SELECT o.id, 'voorraad', 'Van de voorraad: ' || string_agg((-s.delta) || ' × ' || pr.name, ', ')
+          FROM o, s JOIN products pr ON pr.slug = s.product GROUP BY o.id
         )
         SELECT (SELECT count(*) FROM p)::int AS updated`
 
