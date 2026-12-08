@@ -26,12 +26,13 @@ function discountOn(subtotal, code) {
   return 0
 }
 
-/* lines: [{ unit_price_cents, quantity, vat_rate }], code: { kind, value } of null */
-export function quote(lines, delivery, code = null) {
+/* lines: [{ unit_price_cents, quantity, vat_rate }], code: { kind, value } of null,
+   opts.freeShipping: altijd gratis (abonnement) */
+export function quote(lines, delivery, code = null, opts = {}) {
   const subtotal = lines.reduce((sum, l) => sum + l.unit_price_cents * l.quantity, 0)
   const discount = discountOn(subtotal, code)
   const freeByCode = code?.kind === 'verzending'
-  const shippingFull = delivery === 'ophalen' || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_CENTS
+  const shippingFull = opts.freeShipping || delivery === 'ophalen' || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_CENTS
   const shipping = freeByCode ? 0 : shippingFull
 
   let left = discount

@@ -199,6 +199,50 @@ ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS created_by text;
 ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS orders_discount_idx ON orders (discount_code) WHERE discount_code IS NOT NULL;
 
+-- Abonnementen. Elke levering wordt een gewone bestelling (orders.subscription_id).
+-- Prijs staat vast op het moment van afsluiten. Status: nieuw (eerste betaling
+-- loopt), actief, gepauzeerd, opgezegd, mislukt (eerste betaling niet gelukt).
+-- manage_token is de geheime sleutel in de link naar "Mijn abonnement".
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id         uuid NOT NULL REFERENCES customers(id),
+  product             text NOT NULL REFERENCES products(slug),
+  quantity            integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  frequency           text NOT NULL CHECK (frequency IN ('week', 'maand')),
+  price_cents         integer NOT NULL,
+  status              text NOT NULL DEFAULT 'nieuw'
+                      CHECK (status IN ('nieuw', 'actief', 'gepauzeerd', 'opgezegd', 'mislukt')),
+  next_delivery       date,
+  ship_name           text,
+  ship_street         text,
+  ship_house_number   text,
+  ship_house_addition text,
+  ship_postcode       text,
+  ship_city           text,
+  provider            text NOT NULL DEFAULT 'nep',
+  mandate_ref         text,
+  manage_token        text UNIQUE NOT NULL,
+  test_mode           boolean NOT NULL DEFAULT true,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  started_at          timestamptz,
+  paused_at           timestamptz,
+  canceled_at         timestamptz,
+  cancel_reason       text
+);
+
+CREATE TABLE IF NOT EXISTS subscription_events (
+  id               bigserial PRIMARY KEY,
+  subscription_id  uuid NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+  type             text NOT NULL,
+  message          text NOT NULL,
+  created_by       text,
+  created_at       timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS subscription_id uuid REFERENCES subscriptions(id);
+CREATE INDEX IF NOT EXISTS orders_subscription_idx ON orders (subscription_id) WHERE subscription_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS subscriptions_due_idx ON subscriptions (next_delivery) WHERE status = 'actief';
+
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status);
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
 CREATE INDEX IF NOT EXISTS stock_movements_product_idx ON stock_movements (product);

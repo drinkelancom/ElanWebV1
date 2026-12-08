@@ -1893,6 +1893,34 @@ ul { list-style: none; }
 .sc-pay-actions .btn { justify-content: center; width: 100%; }
 .sc-receipt { margin: 28px 0; }
 
+/* Abonnement */
+.sc-hint { margin: 0; color: var(--grey); font-size: 15px; }
+.sc-abo-buy { display: grid; gap: 14px; }
+.sc-abo-q { margin: 0; font-weight: 700; }
+.sc-abo-options { grid-template-columns: 1fr 1fr; }
+.sc-abo-save { margin: 0; color: var(--green-dark); font-weight: 600; font-size: 15px; }
+.sc-abo-fine { margin: 0; color: var(--grey); font-size: 14px; }
+.sc-abo-then { margin: 12px 0 0; font-size: 14px; color: var(--grey); }
+.sc-abo-box {
+  margin: 24px 0 0; padding: 20px; border-radius: 18px; background: #fff;
+  border: 1.5px solid var(--line); display: grid; gap: 12px; justify-items: start;
+}
+.sc-abo-box p { margin: 0; }
+.sc-abo-box small { color: var(--grey); font-size: 14px; }
+.sc-note { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: #fbf3de; font-size: 15px; }
+.sc-mine { display: grid; gap: 18px; }
+.sc-mine-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sc-mine-status { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #eee6d4; }
+.sc-mine-status.is-actief { background: #dff1d8; color: #1f5a12; }
+.sc-mine-status.is-gepauzeerd { background: #fbe9c6; color: #6b4a07; }
+.sc-mine-addr { text-align: right; }
+.sc-mine-freq { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+.sc-mine-freq legend { font-weight: 700; margin-bottom: 10px; }
+.sc-mine-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.sc-mine-cancel { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: #fbf3de; }
+.sc-mine-cancel p { margin: 0; font-weight: 600; }
+@media (max-width: 420px) { .sc-abo-options { grid-template-columns: 1fr; } }
+
 .sc-pill {
   position: fixed; right: 16px; bottom: 16px; z-index: 9998;
   display: inline-flex; align-items: center; gap: 8px;
@@ -2029,6 +2057,9 @@ ul { list-style: none; }
 .bh-timeline small, .bh-timeline time { color: var(--grey); font-size: 13px; white-space: nowrap; }
 .bh-refund { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
 .bh-check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.bh-ok { color: #1f5a12; font-weight: 600; font-size: 14px; margin: 8px 0; }
+.bh-kpis-link { color: inherit !important; text-decoration: none; margin-bottom: 20px; }
+.bh-kpis-link:hover .bh-card { border-color: #c9bb9c; }
 .bh-code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .02em; }
 tr.is-off td { color: var(--grey); }
 tr.is-off .bh-code { text-decoration: line-through; }

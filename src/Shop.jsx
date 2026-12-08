@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Header, Footer } from './App.jsx'
 import { productMeta, WEB3FORMS_KEY, SHOP_TEST } from './data.js'
-import { CartBuyBlock, CartPill, CartPage, CheckoutPage, PayPage, OrderPage } from './ShopCheckout.jsx'
+import { CartBuyBlock, CartPill, CartPage, CheckoutPage, PayPage, OrderPage, AboBuyBlock, AboCheckoutPage, ManagePage } from './ShopCheckout.jsx'
 import { euro } from './content.js'
 import { useLang } from './lang.jsx'
 
@@ -120,6 +120,7 @@ function ExternalBuyBlock({ product }) {
 function BuyBlock({ product }) {
   const { t } = useLang()
   if (SHOP_TEST && product.shopOnline) return <CartBuyBlock product={product} />
+  if (SHOP_TEST && product.aboOnline) return <AboBuyBlock product={product} />
   if (product.buyMode === 'external' && product.buyUrl) return <ExternalBuyBlock product={product} />
   if (product.buyMode === 'reseller') return <ResellerBlock />
   if (product.buyMode === 'preorder') return <PreorderBlock product={product} />
@@ -261,6 +262,8 @@ const CHECKOUT_ROUTES = {
   afrekenen: CheckoutPage,
   betalen: PayPage,
   bestelling: OrderPage,
+  abonnement: AboCheckoutPage,
+  'mijn-abonnement': ManagePage,
 }
 
 export default function Shop({ hash = '' }) {
@@ -279,7 +282,7 @@ export default function Shop({ hash = '' }) {
       <main className="shop-main">
         {CheckoutRoute ? <CheckoutRoute hash={hash} /> : product ? <ProductDetail product={product} /> : <ShopLanding />}
       </main>
-      {SHOP_TEST && slug !== 'winkelwagen' && slug !== 'afrekenen' && slug !== 'betalen' && <CartPill />}
+      {SHOP_TEST && !['winkelwagen', 'afrekenen', 'betalen', 'abonnement', 'mijn-abonnement'].includes(slug) && <CartPill />}
       <Footer />
     </>
   )

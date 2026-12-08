@@ -133,6 +133,7 @@ const NAV = [
   ['#/beheer', 'Overzicht', (r) => r === ''],
   ['#/beheer/bestellingen', 'Bestellingen', (r) => r.startsWith('bestelling')],
   ['#/beheer/klanten', 'Klanten', (r) => r.startsWith('klant')],
+  ['#/beheer/abonnementen', 'Abonnementen', (r) => r.startsWith('abonnement')],
   ['#/beheer/voorraad', 'Voorraad', (r) => r === 'voorraad'],
   ['#/beheer/kortingscodes', 'Kortingscodes', (r) => r === 'kortingscodes'],
 ]
@@ -182,6 +183,12 @@ function Overzicht() {
               <div className="bh-card"><span>Omzet 30 dagen</span><strong>{eur(kpi.omzet_30d)}</strong><small>{kpi.bestellingen_30d} bestellingen</small></div>
               <div className="bh-card"><span>Gem. bestelwaarde (30 d)</span><strong>{kpi.bestellingen_30d ? eur(Math.round(kpi.omzet_30d / kpi.bestellingen_30d)) : '–'}</strong></div>
             </div>
+            <a href="#/beheer/abonnementen" className="bh-kpis bh-kpis-link">
+              <div className="bh-card"><span>Actieve abonnementen</span><strong>{kpi.abo.actief}</strong>{kpi.abo.gepauzeerd > 0 && <small>{kpi.abo.gepauzeerd} gepauzeerd</small>}</div>
+              <div className="bh-card"><span>Abonnementen per maand</span><strong>{eur(kpi.abo.per_maand)}</strong><small>terugkerende omzet</small></div>
+              <div className="bh-card"><span>Leveringen vandaag</span><strong>{kpi.abo.vandaag}</strong><small>nog aan te maken</small></div>
+              <div className="bh-card"><span>Leveringen komende 7 d</span><strong>{kpi.abo.week}</strong></div>
+            </a>
             <div className="bh-two">
               <section className="bh-card">
                 <div className="bh-card-head"><h2>Laatste bestellingen</h2><a href="#/beheer/bestellingen">Alle bestellingen →</a></div>
@@ -292,7 +299,9 @@ function Bestelling({ nummer, me }) {
               <div className="bh-detail-head">
                 <div>
                   <h1 className="bh-h1">Bestelling #{o.number} <Status s={o.status} /></h1>
-                  <p className="bh-muted">{tijd(o.created_at)} · via de webshop{o.test_mode ? ' · test' : ''}</p>
+                  <p className="bh-muted">
+                    {tijd(o.created_at)} · {o.subscription_id ? <a href={`#/beheer/abonnement/${o.subscription_id}`}>levering van abonnement →</a> : 'via de webshop'}{o.test_mode ? ' · test' : ''}
+                  </p>
                 </div>
                 <div className="bh-actions">
                   {o.next.map((s) => (
@@ -684,6 +693,206 @@ function Kortingscodes() {
   )
 }
 
+/* ---------- Abonnementen ---------- */
+
+const ABO_STATUS = {
+  nieuw: { label: 'Wacht op 1e betaling', cls: 'st-open' },
+  actief: { label: 'Actief', cls: 'st-verzonden' },
+  gepauzeerd: { label: 'Gepauzeerd', cls: 'st-betaald' },
+  opgezegd: { label: 'Opgezegd', cls: 'st-geannuleerd' },
+  mislukt: { label: 'Niet gestart', cls: 'st-terug' },
+}
+const FREQ = { week: 'Elke week', maand: 'Elke maand' }
+
+function AboStatus({ s }) {
+  const st = ABO_STATUS[s] || { label: s, cls: '' }
+  return <span className={`bh-status ${st.cls}`}>{st.label}</span>
+}
+
+function Abonnementen() {
+  const [status, setStatus] = useState('')
+  const [q, setQ] = useState('')
+  const [zoek, setZoek] = useState('')
+  const [state, reload] = useData('abonnementen', { status, q: zoek })
+  const [run, setRun] = useState({ busy: false, msg: '', error: '' })
+  useEffect(() => { const t = setTimeout(() => setZoek(q), 300); return () => clearTimeout(t) }, [q])
+
+  const leveringen = async () => {
+    setRun({ busy: true, msg: '', error: '' })
+    try {
+      const r = await api('leveringen', { method: 'POST' })
+      const msg = r.aangemaakt.length
+        ? `${r.aangemaakt.length} ${r.aangemaakt.length === 1 ? 'levering' : 'leveringen'} aangemaakt: ${r.aangemaakt.map((n) => '#' + n).join(', ')}`
+        : 'Er zijn vandaag geen leveringen aan de beurt.'
+      setRun({ busy: false, msg: msg + (r.mislukt.length ? ` · ${r.mislukt.length} niet gelukt (${r.mislukt[0].error})` : ''), error: '' })
+      reload()
+    } catch (e) { setRun({ busy: false, msg: '', error: e.message }) }
+  }
+
+  return (
+    <>
+      <div className="bh-detail-head">
+        <h1 className="bh-h1">Abonnementen</h1>
+        <div className="bh-actions">
+          <button type="button" className="bh-btn bh-btn-primary" disabled={run.busy} onClick={leveringen}>Leveringen van vandaag aanmaken</button>
+        </div>
+      </div>
+      {run.msg && <p className="bh-ok" role="status">{run.msg}</p>}
+      {run.error && <p className="bh-error" role="alert">{run.error}</p>}
+      <p className="bh-muted">Straks gebeurt dit elke ochtend automatisch, met echte incasso. In de testomgeving maak je de leveringen met deze knop aan; ze worden direct als betaald geboekt.</p>
+      <div className="bh-filters">
+        <div className="bh-tabs" role="tablist">
+          {[['', 'Alle'], ['actief', 'Actief'], ['gepauzeerd', 'Gepauzeerd'], ['opgezegd', 'Opgezegd'], ['nieuw', 'Wacht op betaling'], ['mislukt', 'Niet gestart']].map(([v, l]) => (
+            <button key={v} type="button" role="tab" aria-selected={status === v} className={status === v ? 'is-on' : ''} onClick={() => setStatus(v)}>{l}</button>
+          ))}
+        </div>
+        <input className="bh-search" type="search" placeholder="Zoek op naam of e-mail" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <section className="bh-card">
+        <Loading state={state}>
+          {(rows) => rows.length ? (
+            <div className="bh-table-wrap">
+              <table className="bh-table">
+                <thead><tr><th>Klant</th><th>Frequentie</th><th>Volgende levering</th><th className="num">Leveringen</th><th className="num">Prijs</th><th>Sinds</th><th>Status</th></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td><a href={`#/beheer/abonnement/${r.id}`}>{r.klant}</a><small>{r.email}</small></td>
+                      <td>{FREQ[r.frequency]}</td>
+                      <td>{r.status === 'actief' ? datum(r.next_delivery) : '–'}</td>
+                      <td className="num">{r.leveringen}</td>
+                      <td className="num">{eur(r.price_cents * r.quantity)}</td>
+                      <td>{datum(r.created_at)}</td>
+                      <td><AboStatus s={r.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="bh-muted">Nog geen abonnementen.</p>}
+        </Loading>
+      </section>
+    </>
+  )
+}
+
+function Abonnement({ id, me }) {
+  const [state, , setData] = useData('abonnement', { id })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [msg, setMsg] = useState('')
+
+  const post = async (actie, extra = {}) => {
+    if (actie === 'opzeggen' && !window.confirm('Abonnement opzeggen? Er worden daarna geen leveringen meer aangemaakt.')) return
+    setBusy(true); setError(''); setMsg('')
+    try {
+      const d = await api('abonnement', { method: 'POST', body: { id, actie, ...extra } })
+      setData(d)
+      if (actie === 'verlengen') setMsg(`Levering #${d.orders[0]?.number} aangemaakt`)
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      <a href="#/beheer/abonnementen" className="bh-back">← Abonnementen</a>
+      <Loading state={state}>
+        {(a) => {
+          const link = `${window.location.origin}/#/shop/mijn-abonnement?t=${a.manage_token}`
+          const live = a.status === 'actief' || a.status === 'gepauzeerd'
+          return (
+            <>
+              <div className="bh-detail-head">
+                <div>
+                  <h1 className="bh-h1">Abonnement {a.first_name} {a.last_name} <AboStatus s={a.status} /></h1>
+                  <p className="bh-muted">{FREQ[a.frequency]} · {a.quantity} × {a.product_name} · {eur(a.price_cents * a.quantity)} per levering</p>
+                </div>
+                <div className="bh-actions">
+                  {a.status === 'actief' && <button type="button" className="bh-btn bh-btn-primary" disabled={busy} onClick={() => post('verlengen')}>Nu levering aanmaken (test)</button>}
+                  {a.status === 'actief' && <button type="button" className="bh-btn" disabled={busy} onClick={() => post('overslaan')}>Volgende overslaan</button>}
+                  {a.status === 'actief' && <button type="button" className="bh-btn" disabled={busy} onClick={() => post('pauzeren')}>Pauzeren</button>}
+                  {a.status === 'gepauzeerd' && <button type="button" className="bh-btn bh-btn-primary" disabled={busy} onClick={() => post('hervatten')}>Hervatten</button>}
+                  {live && <button type="button" className="bh-btn bh-btn-danger" disabled={busy} onClick={() => post('opzeggen')}>Opzeggen</button>}
+                </div>
+              </div>
+              {msg && <p className="bh-ok" role="status">{msg}</p>}
+              {error && <p className="bh-error" role="alert">{error}</p>}
+
+              <div className="bh-two bh-two-detail">
+                <div className="bh-col">
+                  <section className="bh-card">
+                    <h2>Leveringen</h2>
+                    {a.orders.length ? (
+                      <div className="bh-table-wrap">
+                        <table className="bh-table">
+                          <thead><tr><th>Nr.</th><th>Datum</th><th>Status</th><th className="num">Totaal</th></tr></thead>
+                          <tbody>
+                            {a.orders.map((o) => (
+                              <tr key={o.number}>
+                                <td><a href={`#/beheer/bestelling/${o.number}`}>#{o.number}</a>{o.discount_code && <small>code {o.discount_code}</small>}</td>
+                                <td>{datum(o.created_at)}</td>
+                                <td><Status s={o.status} /></td>
+                                <td className="num">{eur(o.total_cents)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p className="bh-muted">Nog geen leveringen.</p>}
+                  </section>
+                  <section className="bh-card">
+                    <h2>Tijdlijn</h2>
+                    <ol className="bh-timeline">
+                      {a.events.map((ev, n) => (
+                        <li key={n}>
+                          <span>{ev.message}{ev.created_by && <small> · {ev.created_by === me.name ? 'jij' : ev.created_by}</small>}</span>
+                          <time>{tijd(ev.created_at)}</time>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                </div>
+                <div className="bh-col">
+                  <section className="bh-card">
+                    <h2>Planning</h2>
+                    <p><strong>Volgende levering:</strong> {a.status === 'actief' ? datum(a.next_delivery) : '–'}</p>
+                    {live && (
+                      <label className="bh-field"><span>Frequentie</span>
+                        <select value={a.frequency} disabled={busy} onChange={(e) => post('frequentie', { frequentie: e.target.value })}>
+                          <option value="week">Elke week</option>
+                          <option value="maand">Elke maand</option>
+                        </select>
+                      </label>
+                    )}
+                    <p className="bh-muted">Gestart {a.started_at ? datum(a.started_at) : '–'}{a.canceled_at ? ` · opgezegd ${datum(a.canceled_at)}` : ''}</p>
+                    {a.cancel_reason && <p className="bh-muted">Reden: {a.cancel_reason}</p>}
+                  </section>
+                  <section className="bh-card">
+                    <h2>Klant</h2>
+                    <p><strong>{a.first_name} {a.last_name}</strong></p>
+                    <p><a href={`mailto:${a.email}`}>{a.email}</a></p>
+                    {a.phone && <p>{a.phone}</p>}
+                    <a href={`#/beheer/klant/${a.customer_id}`}>Klantkaart openen →</a>
+                  </section>
+                  <section className="bh-card">
+                    <h2>Bezorging</h2>
+                    <p>{a.ship_name}<br />{a.ship_street} {a.ship_house_number}{a.ship_house_addition ? ` ${a.ship_house_addition}` : ''}<br />{postcode(a.ship_postcode)} {a.ship_city}</p>
+                  </section>
+                  <section className="bh-card">
+                    <h2>Betaling</h2>
+                    <p>Nagebootst · {a.mandate_ref ? 'machtiging actief' : 'nog geen machtiging'}</p>
+                    <p className="bh-muted">Link voor de klant (komt straks in de mail):</p>
+                    <button type="button" className="bh-btn" onClick={() => { navigator.clipboard?.writeText(link); setMsg('Link gekopieerd') }}>Kopieer "Mijn abonnement"-link</button>
+                  </section>
+                </div>
+              </div>
+            </>
+          )
+        }}
+      </Loading>
+    </>
+  )
+}
+
 /* ---------- Root ---------- */
 
 export default function Beheer({ hash }) {
@@ -733,6 +942,8 @@ export default function Beheer({ hash }) {
   else if (section === 'klant' && id) page = <Klant key={id} id={id} />
   else if (section === 'voorraad') page = <Voorraad />
   else if (section === 'kortingscodes') page = <Kortingscodes />
+  else if (section === 'abonnementen') page = <Abonnementen />
+  else if (section === 'abonnement' && id) page = <Abonnement key={id} id={id} me={auth.me} />
   else page = <Overzicht />
 
   return <Layout route={path} me={auth.me} onLogout={logout}>{page}</Layout>

@@ -7,6 +7,9 @@
  * straks de webhook van Mollie of Stripe doet: de betaling afronden, de
  * bestelling op betaald zetten en de voorraad afboeken. Alleen een betaling
  * die nog open staat kan veranderen, dus twee keer klikken boekt niets dubbel.
+ *
+ * Hoort de bestelling bij een nieuw abonnement, dan wordt dat actief (betaald;
+ * volgende levering over een week of maand) of mislukt (niet betaald).
  */
 
 import { requireShop, sendJson, readJson, debugDetail } from './_shop.js'
@@ -24,10 +27,13 @@ async function summary(sql, ref) {
   const [order] = await sql`
     SELECT o.id, o.number, o.status, o.delivery_method, o.subtotal_cents, o.shipping_cents,
            o.total_cents, o.vat_cents, o.discount_cents, o.discount_code, o.created_at, o.paid_at, o.ship_postcode, o.ship_city,
-           p.status AS payment_status, p.provider, c.first_name, c.email
+           p.status AS payment_status, p.provider, c.first_name, c.email,
+           s.frequency, s.status AS subscription_status, s.next_delivery,
+           CASE WHEN s.status IN ('actief', 'gepauzeerd') THEN s.manage_token END AS manage_token
     FROM payments p
     JOIN orders o ON o.id = p.order_id
     JOIN customers c ON c.id = o.customer_id
+    LEFT JOIN subscriptions s ON s.id = o.subscription_id
     WHERE p.provider_ref = ${ref}`
   if (!order) return null
   const items = await sql`
@@ -63,7 +69,23 @@ export default async function handler(req, res) {
           UPDATE orders SET status = ${o.order},
                             paid_at = CASE WHEN ${outcome}::text = 'paid' THEN now() END
           WHERE id IN (SELECT order_id FROM p)
+          RETURNING id, subscription_id
+        ), ab AS (
+          UPDATE subscriptions SET
+            status        = CASE WHEN ${outcome}::text = 'paid' THEN 'actief' ELSE 'mislukt' END,
+            started_at    = CASE WHEN ${outcome}::text = 'paid' THEN now() END,
+            mandate_ref   = CASE WHEN ${outcome}::text = 'paid' THEN 'nep_mandaat_' || ${ref}::text END,
+            next_delivery = CASE WHEN ${outcome}::text = 'paid'
+                                 THEN ((now() AT TIME ZONE 'Europe/Amsterdam')::date
+                                       + CASE frequency WHEN 'week' THEN interval '7 days' ELSE interval '1 month' END)::date END
+          WHERE id IN (SELECT subscription_id FROM o) AND status = 'nieuw'
           RETURNING id
+        ), abe AS (
+          INSERT INTO subscription_events (subscription_id, type, message)
+          SELECT id, ${'betaling-' + outcome}::text,
+                 CASE WHEN ${outcome}::text = 'paid' THEN 'Eerste betaling gelukt, abonnement actief (nagebootst)'
+                      ELSE 'Eerste betaling niet gelukt, abonnement niet gestart' END
+          FROM ab
         ), s AS (
           INSERT INTO stock_movements (product, delta, reason, order_id, created_by)
           SELECT oi.product, -oi.quantity, 'verkoop', oi.order_id, 'webshop'

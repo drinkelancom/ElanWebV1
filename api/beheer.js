@@ -11,6 +11,7 @@
 import { requireShop, sendJson, readJson, debugDetail } from './_shop.js'
 import { getSql } from './_db.js'
 import { normalizeCode } from './_discount.js'
+import { verleng, verlengAlles, wijzig } from './_subscriptions.js'
 import {
   hashPassword, verifyPassword, sameSecret, newSessionToken, sessionCookie, clearCookie,
   sessionDays, tokenFromRequest, currentAdmin, sha256, MAX_FAILED, LOCK_MINUTES,
@@ -127,6 +128,15 @@ async function overzicht(sql, res) {
       COALESCE(SUM(total_cents) FILTER (WHERE status = ANY(${PAID}) AND paid_at >= now() - interval '30 days'), 0)::int AS omzet_30d,
       COUNT(*) FILTER (WHERE status = ANY(${PAID}) AND paid_at >= now() - interval '30 days')::int AS bestellingen_30d
     FROM orders`
+  const [abo] = await sql`
+    SELECT
+      COUNT(*) FILTER (WHERE status = 'actief')::int AS actief,
+      COUNT(*) FILTER (WHERE status = 'gepauzeerd')::int AS gepauzeerd,
+      COUNT(*) FILTER (WHERE status = 'actief' AND next_delivery <= (now() AT TIME ZONE 'Europe/Amsterdam')::date)::int AS vandaag,
+      COUNT(*) FILTER (WHERE status = 'actief' AND next_delivery <= (now() AT TIME ZONE 'Europe/Amsterdam')::date + 7)::int AS week,
+      COALESCE(SUM(price_cents * quantity * CASE frequency WHEN 'week' THEN 52.0 / 12 ELSE 1 END) FILTER (WHERE status = 'actief'), 0)::int AS per_maand
+    FROM subscriptions`
+  kpi.abo = abo
   const voorraad = await stockRows(sql)
   const laatste = await orderList(sql, { limit: 8 })
   return sendJson(res, 200, { kpi, voorraad, laatste })
@@ -368,6 +378,47 @@ async function toggleDiscount(sql, res, body) {
   return discountList(sql, res)
 }
 
+/* ---------- Abonnementen ---------- */
+
+async function subscriptionList(sql, { status = '', q = '' }) {
+  const zoek = q ? `%${q.toLowerCase()}%` : null
+  return sql`
+    SELECT s.id, s.frequency, s.status, s.next_delivery, s.price_cents, s.quantity, s.created_at, s.ship_city,
+           c.first_name || ' ' || c.last_name AS klant, c.email,
+           (SELECT COUNT(*) FROM orders o WHERE o.subscription_id = s.id AND o.status = ANY(${PAID}))::int AS leveringen
+    FROM subscriptions s JOIN customers c ON c.id = s.customer_id
+    WHERE (${status}::text = '' OR s.status = ${status}::text)
+      AND (${status}::text <> '' OR s.status <> 'nieuw')
+      AND (${zoek}::text IS NULL OR lower(c.first_name || ' ' || c.last_name || ' ' || c.email) LIKE ${zoek}::text)
+    ORDER BY CASE s.status WHEN 'actief' THEN 0 WHEN 'gepauzeerd' THEN 1 ELSE 2 END, s.next_delivery NULLS LAST, s.created_at DESC
+    LIMIT 500`
+}
+
+async function subscriptionDetail(sql, id) {
+  if (!/^[0-9a-f-]{36}$/.test(id || '')) return null
+  const [s] = await sql`
+    SELECT s.*, p.name AS product_name, c.id AS customer_id, c.first_name, c.last_name, c.email, c.phone,
+           s.next_delivery <= (now() AT TIME ZONE 'Europe/Amsterdam')::date AS due
+    FROM subscriptions s JOIN products p ON p.slug = s.product JOIN customers c ON c.id = s.customer_id
+    WHERE s.id = ${id}::uuid`
+  if (!s) return null
+  const [orders, events] = await Promise.all([
+    sql`SELECT number, status, created_at, total_cents, discount_code FROM orders WHERE subscription_id = ${id}::uuid ORDER BY created_at DESC`,
+    sql`SELECT type, message, created_by, created_at FROM subscription_events WHERE subscription_id = ${id}::uuid ORDER BY created_at DESC, id DESC`,
+  ])
+  return { ...s, orders, events }
+}
+
+async function subscriptionAction(sql, res, admin, body) {
+  const id = str(body.id, 36)
+  if (!/^[0-9a-f-]{36}$/.test(id)) return sendJson(res, 400, { error: 'Onbekend abonnement' })
+  const r = body.actie === 'verlengen'
+    ? await verleng(sql, id, admin.name, { force: true })
+    : await wijzig(sql, id, body.actie, admin.name, { frequentie: body.frequentie, reden: body.reden })
+  if (!r.ok) return sendJson(res, 409, { error: r.error })
+  return sendJson(res, 200, await subscriptionDetail(sql, id))
+}
+
 /* ---------- Router ---------- */
 
 export default async function handler(req, res) {
@@ -406,6 +457,11 @@ export default async function handler(req, res) {
       if (actie === 'klanten-csv') return await customersCsv(sql, res)
       if (actie === 'voorraad') return await stock(sql, res)
       if (actie === 'kortingscodes') return await discountList(sql, res)
+      if (actie === 'abonnementen') return sendJson(res, 200, await subscriptionList(sql, { status: str(param(req, 'status'), 20), q: str(param(req, 'q'), 80) }))
+      if (actie === 'abonnement') {
+        const d = await subscriptionDetail(sql, param(req, 'id'))
+        return d ? sendJson(res, 200, d) : sendJson(res, 404, { error: 'Abonnement niet gevonden' })
+      }
     } else {
       if (actie === 'status') return await setStatus(sql, res, admin, body)
       if (actie === 'terugbetalen') return await refund(sql, res, admin, body)
@@ -414,6 +470,8 @@ export default async function handler(req, res) {
       if (actie === 'ondergrens') return await setThreshold(sql, res, body)
       if (actie === 'kortingscode') return await addDiscount(sql, res, admin, body)
       if (actie === 'kortingscode-actief') return await toggleDiscount(sql, res, body)
+      if (actie === 'abonnement') return await subscriptionAction(sql, res, admin, body)
+      if (actie === 'leveringen') return sendJson(res, 200, await verlengAlles(sql, admin.name))
     }
     return sendJson(res, 404, { error: 'Onbekende actie' })
   } catch (err) {

@@ -84,6 +84,45 @@ const TEXT = {
     pickupInfo: 'Ophalen: we mailen je over adres en tijd.',
     error: 'Er ging iets mis. Probeer het opnieuw.',
     cartLabel: (n) => `Winkelwagen, ${n} ${n === 1 ? 'artikel' : 'artikelen'}`,
+    aboChoose: 'Hoe vaak wil je een case?',
+    aboWeek: 'Elke week',
+    aboMonth: 'Elke maand',
+    aboPer: 'per levering',
+    aboSave: (euroText) => `Je bespaart ${euroText} per case, verzending altijd gratis`,
+    aboStart: 'Abonnement starten',
+    aboFine: 'Geen minimale looptijd. Pauzeren, overslaan of opzeggen kan altijd.',
+    aboCheckoutTitle: 'Abonnement afsluiten',
+    aboLine: (f) => `Voordeelcase, 12× 500 ml · ${f === 'week' ? 'elke week' : 'elke maand'}`,
+    aboFirst: 'Eerste levering',
+    aboThen: (amount, f) => `Daarna ${amount} ${f === 'week' ? 'per week' : 'per maand'}, automatisch afgeschreven.`,
+    aboDeliverOnly: 'Een abonnement wordt altijd thuisbezorgd, binnen Nederland.',
+    aboBack: 'Terug naar het abonnement',
+    aboThanksTitle: 'Je abonnement loopt',
+    aboThanksBody: (name, f) => `Bedankt ${name}. De eerste case komt eraan, daarna ${f === 'week' ? 'elke week' : 'elke maand'} een nieuwe.`,
+    aboNext: 'Volgende levering',
+    aboManage: 'Mijn abonnement beheren',
+    aboManageNote: 'Bewaar deze link: hiermee pauzeer, verzet of stop je je abonnement. Straks sturen we hem ook per mail.',
+    aboFailed: 'Je abonnement is niet gestart en er is niets afgeschreven.',
+    mineTitle: 'Mijn abonnement',
+    mineHello: (name) => `Hoi ${name}`,
+    mineStatus: { actief: 'Actief', gepauzeerd: 'Gepauzeerd', opgezegd: 'Opgezegd', mislukt: 'Niet gestart' },
+    mineFrequency: 'Frequentie',
+    minePrice: 'Prijs',
+    mineAddress: 'Bezorgadres',
+    mineSkip: 'Volgende levering overslaan',
+    minePause: 'Pauzeren',
+    mineResume: 'Hervatten',
+    mineCancel: 'Abonnement opzeggen',
+    mineCancelAsk: 'Weet je het zeker? Je krijgt daarna geen cases meer.',
+    mineCancelReason: 'Waarom stop je? (optioneel)',
+    mineCancelYes: 'Ja, opzeggen',
+    mineCancelNo: 'Nee, toch niet',
+    minePausedNote: 'Gepauzeerd: we leveren niets tot je hervat.',
+    mineCanceledNote: 'Dit abonnement is opgezegd. Je kunt altijd een nieuw abonnement starten.',
+    mineDeliveries: 'Leveringen',
+    mineNone: 'Nog geen leveringen.',
+    mineSaved: 'Opgeslagen',
+    mineNotFound: 'Dit abonnement kunnen we niet vinden. Controleer de link.',
   },
   en: {
     addToCart: 'Add to cart',
@@ -154,6 +193,45 @@ const TEXT = {
     pickupInfo: 'Pickup: we will email you about address and time.',
     error: 'Something went wrong. Please try again.',
     cartLabel: (n) => `Cart, ${n} ${n === 1 ? 'item' : 'items'}`,
+    aboChoose: 'How often do you want a case?',
+    aboWeek: 'Every week',
+    aboMonth: 'Every month',
+    aboPer: 'per delivery',
+    aboSave: (euroText) => `You save ${euroText} per case, shipping always free`,
+    aboStart: 'Start subscription',
+    aboFine: 'No minimum term. Pause, skip or cancel at any time.',
+    aboCheckoutTitle: 'Start your subscription',
+    aboLine: (f) => `Value case, 12× 500 ml · ${f === 'week' ? 'every week' : 'every month'}`,
+    aboFirst: 'First delivery',
+    aboThen: (amount, f) => `Then ${amount} ${f === 'week' ? 'per week' : 'per month'}, charged automatically.`,
+    aboDeliverOnly: 'Subscriptions are always delivered to your door, within the Netherlands.',
+    aboBack: 'Back to the subscription',
+    aboThanksTitle: 'Your subscription is running',
+    aboThanksBody: (name, f) => `Thank you ${name}. Your first case is on its way, then a new one ${f === 'week' ? 'every week' : 'every month'}.`,
+    aboNext: 'Next delivery',
+    aboManage: 'Manage my subscription',
+    aboManageNote: 'Keep this link: use it to pause, move or stop your subscription. We will also email it to you later.',
+    aboFailed: 'Your subscription has not started and nothing was charged.',
+    mineTitle: 'My subscription',
+    mineHello: (name) => `Hi ${name}`,
+    mineStatus: { actief: 'Active', gepauzeerd: 'Paused', opgezegd: 'Cancelled', mislukt: 'Not started' },
+    mineFrequency: 'Frequency',
+    minePrice: 'Price',
+    mineAddress: 'Delivery address',
+    mineSkip: 'Skip next delivery',
+    minePause: 'Pause',
+    mineResume: 'Resume',
+    mineCancel: 'Cancel subscription',
+    mineCancelAsk: 'Are you sure? You will not receive any more cases.',
+    mineCancelReason: 'Why are you stopping? (optional)',
+    mineCancelYes: 'Yes, cancel',
+    mineCancelNo: 'No, keep it',
+    minePausedNote: 'Paused: we deliver nothing until you resume.',
+    mineCanceledNote: 'This subscription has been cancelled. You can always start a new one.',
+    mineDeliveries: 'Deliveries',
+    mineNone: 'No deliveries yet.',
+    mineSaved: 'Saved',
+    mineNotFound: 'We cannot find this subscription. Please check the link.',
   },
 }
 
@@ -163,6 +241,7 @@ function useText() {
 }
 
 const cents = (c) => euro((c || 0) / 100)
+const dateText = (d, lang) => (d ? new Date(d).toLocaleDateString(lang === 'en' ? 'en-GB' : 'nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) : '')
 
 /* Producten in de wagen met tekst en prijs; onbekende of niet-online slugs vallen weg. */
 function useCartLines() {
@@ -232,9 +311,9 @@ export function CartPill() {
   )
 }
 
-function Totals({ subtotal, discount }) {
+function Totals({ subtotal, discount, freeShipping = false }) {
   const { s } = useText()
-  const free = subtotal >= FREE_SHIPPING_FROM || discount?.shippingDiscount > 0 || (discount && discount.shipping === 0)
+  const free = freeShipping || subtotal >= FREE_SHIPPING_FROM || discount?.shippingDiscount > 0 || (discount && discount.shipping === 0)
   const total = discount ? discount.total / 100 : subtotal
   return (
     <dl className="sc-totals">
@@ -250,14 +329,14 @@ function Totals({ subtotal, discount }) {
 }
 
 /* ---------- Kortingscode bij het afrekenen ---------- */
-function DiscountField({ discount, setDiscount, lines, email, delivery }) {
+function DiscountField({ discount, setDiscount, lines, email, delivery, abo = null }) {
   const { s } = useText()
   const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const items = lines.map((l) => ({ slug: l.slug, qty: l.qty }))
-  const itemsKey = JSON.stringify(items)
+  const itemsKey = JSON.stringify(items) + (abo || '')
 
   const check = async (value) => {
     setBusy(true); setError('')
@@ -265,7 +344,7 @@ function DiscountField({ discount, setDiscount, lines, email, delivery }) {
       const res = await fetch('/api/shop-order?actie=korting', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: value, items, email, delivery }),
+        body: JSON.stringify(abo ? { code: value, type: 'abonnement', frequency: abo, email } : { code: value, items, email, delivery }),
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) { setDiscount(data); setCode('') } else { setDiscount(null); setError(data.error || s.error) }
@@ -385,9 +464,13 @@ function useAddressLookup(postcode, houseNumber, onFound) {
   }, [postcode, houseNumber])
 }
 
-export function CheckoutPage() {
+export function CheckoutPage({ abo = null }) {
   const { s } = useText()
-  const { lines, subtotal } = useCartLines()
+  const cartLines = useCartLines()
+  const aboPrice = productMeta['elan-abo']?.price || 0
+  const { lines, subtotal } = abo
+    ? { lines: [{ slug: 'elan-abo', name: s.aboLine(abo), qty: 1, line: aboPrice }], subtotal: aboPrice }
+    : cartLines
   const [form, setForm] = useState({
     email: '', firstName: '', lastName: '', phone: '',
     delivery: 'bezorgen', postcode: '', houseNumber: '', addition: '', street: '', city: '',
@@ -414,9 +497,9 @@ export function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: lines.map((l) => ({ slug: l.slug, qty: l.qty })),
+          ...(abo ? { type: 'abonnement', frequency: abo } : { items: lines.map((l) => ({ slug: l.slug, qty: l.qty })) }),
           customer: { email: form.email, firstName: form.firstName, lastName: form.lastName, phone: form.phone },
-          delivery: form.delivery,
+          delivery: abo ? 'bezorgen' : form.delivery,
           address: { postcode: form.postcode, houseNumber: form.houseNumber, addition: form.addition, street: form.street, city: form.city },
           newsletter: form.newsletter,
           acceptTerms: form.acceptTerms,
@@ -438,13 +521,15 @@ export function CheckoutPage() {
     }
   }
 
-  const bezorgen = form.delivery === 'bezorgen'
+  const bezorgen = abo || form.delivery === 'bezorgen'
 
   return (
     <section className="section sc-page">
       <div className="container">
-        <a href="#/shop/winkelwagen" className="shop-back">← {s.backToCart}</a>
-        <h1 className="display sc-title">{s.checkoutTitle}</h1>
+        {abo
+          ? <a href="#/shop/elan-abo" className="shop-back">← {s.aboBack}</a>
+          : <a href="#/shop/winkelwagen" className="shop-back">← {s.backToCart}</a>}
+        <h1 className="display sc-title">{abo ? s.aboCheckoutTitle : s.checkoutTitle}</h1>
         <form className="sc-grid" onSubmit={onSubmit} noValidate>
           <div className="sc-main sc-form">
             <fieldset>
@@ -458,7 +543,8 @@ export function CheckoutPage() {
             </fieldset>
 
             <fieldset>
-              <legend>{s.deliveryTitle}</legend>
+              <legend>{abo ? s.deliver : s.deliveryTitle}</legend>
+              {abo ? <p className="sc-hint">{s.aboDeliverOnly}</p> : (
               <div className="sc-options">
                 <label className={`sc-option ${bezorgen ? 'is-on' : ''}`}>
                   <input type="radio" name="delivery" value="bezorgen" checked={bezorgen} onChange={set('delivery')} />
@@ -471,6 +557,7 @@ export function CheckoutPage() {
                   <em>{s.free}</em>
                 </label>
               </div>
+              )}
               {bezorgen && (
                 <>
                   <div className="sc-row sc-row-3">
@@ -504,8 +591,9 @@ export function CheckoutPage() {
                 <li key={l.slug}><span>{l.qty} × {l.name}</span><span>{euro(l.line)}</span></li>
               ))}
             </ul>
-            <DiscountField discount={discount} setDiscount={setDiscount} lines={lines} email={form.email} delivery={form.delivery} />
-            <Totals subtotal={subtotal} discount={discount} />
+            <DiscountField discount={discount} setDiscount={setDiscount} lines={lines} email={form.email} delivery={form.delivery} abo={abo} />
+            <Totals subtotal={subtotal} discount={discount} freeShipping={!!abo} />
+            {abo && <p className="sc-abo-then">{s.aboThen(euro(aboPrice), abo)}</p>}
             <button type="submit" className="btn btn-primary btn-block" disabled={status === 'sending'}>
               {status === 'sending' ? s.placing : `${s.placeOrder} · ${discount ? cents(discount.total) : euro(subtotal)}`}
             </button>
@@ -574,7 +662,7 @@ export function PayPage({ hash }) {
         body: JSON.stringify({ ref, outcome }),
       })
       if (!res.ok) throw new Error()
-      if (outcome === 'paid') cart.clear()
+      if (outcome === 'paid' && !data.frequency) cart.clear()
       window.location.hash = `#/shop/bestelling?ref=${encodeURIComponent(ref)}`
     } catch {
       setError(s.error)
@@ -615,19 +703,27 @@ export function PayPage({ hash }) {
 /* ---------- Bevestiging ---------- */
 export function OrderPage({ hash }) {
   const { s } = useText()
+  const { lang } = useLang()
   const ref = refFromHash(hash)
   const [{ status, data }] = useOrder(ref)
 
   if (status === 'loading') return <section className="section sc-page"><div className="container sc-narrow"><p>{s.loading}</p></div></section>
   if (status !== 'ok') return <section className="section sc-page"><div className="container sc-narrow"><p className="lead">{s.notFound}</p></div></section>
 
+  const abo = !!data.frequency
   const paid = data.payment_status === 'paid'
   const open = data.payment_status === 'open'
 
   return (
     <section className="section sc-page">
       <div className="container sc-narrow">
-        {paid ? (
+        {paid && abo ? (
+          <>
+            <span className="script script-lg">{s.thanksScript}</span>
+            <h1 className="display">{s.aboThanksTitle}</h1>
+            <p className="lead">{s.aboThanksBody(data.first_name, data.frequency)}</p>
+          </>
+        ) : paid ? (
           <>
             <span className="script script-lg">{s.thanksScript}</span>
             <h1 className="display">{s.thanksTitle(data.number)}</h1>
@@ -636,8 +732,15 @@ export function OrderPage({ hash }) {
         ) : (
           <>
             <h1 className="display">{open ? s.openTitle : s.failedTitle}</h1>
-            <p className="lead">{s.failedBody}</p>
+            <p className="lead">{abo && !open ? s.aboFailed : s.failedBody}</p>
           </>
+        )}
+        {paid && data.manage_token && (
+          <div className="sc-abo-box">
+            <p><strong>{s.aboNext}:</strong> {dateText(data.next_delivery, lang)}</p>
+            <a href={`#/shop/mijn-abonnement?t=${encodeURIComponent(data.manage_token)}`} className="btn btn-primary">{s.aboManage} →</a>
+            <small>{s.aboManageNote}</small>
+          </div>
         )}
         <div className="sc-side sc-receipt">
           <h2>{s.order} #{data.number}</h2>
@@ -647,8 +750,155 @@ export function OrderPage({ hash }) {
           </p>
         </div>
         {open && <a href={`#/shop/betalen?ref=${encodeURIComponent(ref)}`} className="btn btn-primary">{s.toPay} →</a>}
-        {!paid && !open && <a href="#/shop/winkelwagen" className="btn btn-primary">{s.backToCart} →</a>}
+        {!paid && !open && (abo
+          ? <a href={`#/shop/abonnement?f=${data.frequency}`} className="btn btn-primary">{s.aboBack} →</a>
+          : <a href="#/shop/winkelwagen" className="btn btn-primary">{s.backToCart} →</a>)}
         {paid && <a href="#/shop" className="btn btn-outline">{s.toShop} →</a>}
+      </div>
+    </section>
+  )
+}
+
+/* ---------- Abonnement: koopblok op de productpagina ---------- */
+export function AboBuyBlock({ product }) {
+  const { s } = useText()
+  const [f, setF] = useState('maand')
+  const casePrice = productMeta['elan-case-12']?.price || 0
+  const save = Math.max(0, casePrice - product.price)
+  return (
+    <div className="buy-block sc-buy sc-abo-buy">
+      <p className="sc-abo-q">{s.aboChoose}</p>
+      <div className="sc-options sc-abo-options">
+        {[['week', s.aboWeek], ['maand', s.aboMonth]].map(([key, label]) => (
+          <label key={key} className={`sc-option ${f === key ? 'is-on' : ''}`}>
+            <input type="radio" name="abo-frequency" value={key} checked={f === key} onChange={() => setF(key)} />
+            <span><strong>{label}</strong><small>{euro(product.price)} {s.aboPer}</small></span>
+          </label>
+        ))}
+      </div>
+      {save > 0 && <p className="sc-abo-save">✓ {s.aboSave(euro(save))}</p>}
+      <a href={`#/shop/abonnement?f=${f}`} className="btn btn-primary btn-block">{s.aboStart} · {euro(product.price)}</a>
+      <p className="sc-abo-fine">{s.aboFine}</p>
+    </div>
+  )
+}
+
+/* ---------- Abonnement afsluiten: #/shop/abonnement?f=week|maand ---------- */
+export function AboCheckoutPage({ hash }) {
+  const f = new URLSearchParams(hash.split('?')[1] || '').get('f') === 'week' ? 'week' : 'maand'
+  return <CheckoutPage key={f} abo={f} />
+}
+
+/* ---------- Mijn abonnement: #/shop/mijn-abonnement?t=… ---------- */
+export function ManagePage({ hash }) {
+  const { s } = useText()
+  const { lang } = useLang()
+  const token = new URLSearchParams(hash.split('?')[1] || '').get('t')
+  const [state, setState] = useState({ status: 'loading', data: null })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [reason, setReason] = useState('')
+
+  useEffect(() => {
+    if (!token) { setState({ status: 'missing', data: null }); return }
+    fetch(`/api/shop-abonnement?t=${encodeURIComponent(token)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => setState({ status: 'ok', data }))
+      .catch(() => setState({ status: 'missing', data: null }))
+  }, [token])
+
+  const act = async (actie, extra = {}) => {
+    setBusy(true); setError(''); setSaved(false)
+    try {
+      const res = await fetch('/api/shop-abonnement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ t: token, actie, ...extra }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || s.error)
+      setState({ status: 'ok', data })
+      setSaved(true)
+      setAsking(false)
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  if (state.status === 'loading') return <section className="section sc-page"><div className="container sc-narrow"><p>{s.loading}</p></div></section>
+  if (state.status !== 'ok') return <section className="section sc-page"><div className="container sc-narrow"><p className="lead">{s.mineNotFound}</p></div></section>
+
+  const d = state.data
+  const live = d.status === 'actief' || d.status === 'gepauzeerd'
+  const address = [`${d.ship_street} ${d.ship_house_number}${d.ship_house_addition ? ' ' + d.ship_house_addition : ''}`, `${d.ship_postcode} ${d.ship_city}`]
+
+  return (
+    <section className="section sc-page">
+      <div className="container sc-narrow">
+        <span className="script script-lg">{s.mineHello(d.first_name)}</span>
+        <h1 className="display">{s.mineTitle}</h1>
+        <div className="sc-side sc-receipt sc-mine">
+          <div className="sc-mine-head">
+            <strong>{d.product_name}</strong>
+            <span className={`sc-mine-status is-${d.status}`}>{s.mineStatus[d.status] || d.status}</span>
+          </div>
+          <dl className="sc-totals">
+            {d.status === 'actief' && <div><dt>{s.aboNext}</dt><dd>{dateText(d.next_delivery, lang)}</dd></div>}
+            <div><dt>{s.minePrice}</dt><dd>{cents(d.price_cents)} {s.aboPer}</dd></div>
+            <div><dt>{s.mineAddress}</dt><dd className="sc-mine-addr">{address[0]}<br />{address[1]}</dd></div>
+          </dl>
+          {d.status === 'gepauzeerd' && <p className="sc-note">{s.minePausedNote}</p>}
+          {d.status === 'opgezegd' && <p className="sc-note">{s.mineCanceledNote}</p>}
+
+          {live && (
+            <>
+              <fieldset className="sc-mine-freq" disabled={busy}>
+                <legend>{s.mineFrequency}</legend>
+                <div className="sc-options sc-abo-options">
+                  {[['week', s.aboWeek], ['maand', s.aboMonth]].map(([key, label]) => (
+                    <label key={key} className={`sc-option ${d.frequency === key ? 'is-on' : ''}`}>
+                      <input type="radio" name="mine-frequency" value={key} checked={d.frequency === key} onChange={() => act('frequentie', { frequentie: key })} />
+                      <span><strong>{label}</strong></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div className="sc-mine-actions">
+                {d.status === 'actief' && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => act('overslaan')}>{s.mineSkip}</button>}
+                {d.status === 'actief' && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => act('pauzeren')}>{s.minePause}</button>}
+                {d.status === 'gepauzeerd' && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act('hervatten')}>{s.mineResume}</button>}
+              </div>
+              {!asking ? (
+                <button type="button" className="sc-link" onClick={() => setAsking(true)}>{s.mineCancel}</button>
+              ) : (
+                <div className="sc-mine-cancel">
+                  <p>{s.mineCancelAsk}</p>
+                  <label className="sc-field"><span>{s.mineCancelReason}</span>
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+                  </label>
+                  <div className="sc-mine-actions">
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setAsking(false)}>{s.mineCancelNo}</button>
+                    <button type="button" className="btn btn-outline" disabled={busy} onClick={() => act('opzeggen', { reden: reason })}>{s.mineCancelYes}</button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          {saved && <p className="sc-added" role="status">✓ {s.mineSaved}</p>}
+          {error && <p className="sc-error" role="alert">{error}</p>}
+          {d.status === 'opgezegd' && <a href="#/shop/elan-abo" className="btn btn-primary">{s.aboStart} →</a>}
+        </div>
+
+        <div className="sc-side sc-receipt">
+          <h2>{s.mineDeliveries}</h2>
+          {d.leveringen.length ? (
+            <ul className="sc-mini">
+              {d.leveringen.map((o) => (
+                <li key={o.number}><span>#{o.number} · {new Date(o.created_at).toLocaleDateString(lang === 'en' ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}</span><span>{cents(o.total_cents)}</span></li>
+              ))}
+            </ul>
+          ) : <p className="sc-test">{s.mineNone}</p>}
+        </div>
       </div>
     </section>
   )
