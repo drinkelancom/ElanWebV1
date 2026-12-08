@@ -2,7 +2,10 @@
  *
  * GET  /api/shop-abonnement?t=…  → abonnement, adres en leveringen
  * POST /api/shop-abonnement      → { t, actie: overslaan | pauzeren | hervatten
- *                                    | frequentie | opzeggen, frequentie?, reden? }
+ *                                    | frequentie | opzeggen | adres, frequentie?, reden?, adres? }
+ *
+ * Een nieuw adres geldt voor de volgende leveringen; een levering die al is
+ * aangemaakt houdt het oude adres.
  *
  * Er is (nog) geen klantlogin: wie de link heeft, kan het abonnement beheren.
  * Straks komt de link in de bevestigingsmail (fase 3).
@@ -47,8 +50,8 @@ export default async function handler(req, res) {
       if (!validToken(body.t)) return sendJson(res, 400, { error: 'Ongeldige link' })
       const found = await load(sql, body.t)
       if (!found) return sendJson(res, 404, { error: 'Abonnement niet gevonden' })
-      const r = await wijzig(sql, found.id, body.actie, 'klant', { frequentie: body.frequentie, reden: body.reden })
-      if (!r.ok) return sendJson(res, 409, { error: r.error })
+      const r = await wijzig(sql, found.id, body.actie, 'klant', { frequentie: body.frequentie, reden: body.reden, adres: body.adres })
+      if (!r.ok) return sendJson(res, r.fields ? 400 : 409, { error: r.error, fields: r.fields })
       return sendJson(res, 200, (await load(sql, body.t)).data)
     }
     sendJson(res, 405, { error: 'Alleen GET of POST' })

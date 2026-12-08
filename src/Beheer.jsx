@@ -781,15 +781,19 @@ function Abonnement({ id, me }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
+  const [adres, setAdres] = useState(null)
+  const [fields, setFields] = useState({})
+  const setA = (k) => (e) => setAdres((x) => ({ ...x, [k]: e.target.value }))
 
   const post = async (actie, extra = {}) => {
     if (actie === 'opzeggen' && !window.confirm('Abonnement opzeggen? Er worden daarna geen leveringen meer aangemaakt.')) return
-    setBusy(true); setError(''); setMsg('')
+    setBusy(true); setError(''); setMsg(''); setFields({})
     try {
       const d = await api('abonnement', { method: 'POST', body: { id, actie, ...extra } })
       setData(d)
       if (actie === 'verlengen') setMsg(`Levering #${d.orders[0]?.number} aangemaakt`)
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+      if (actie === 'adres') { setAdres(null); setMsg('Bezorgadres gewijzigd, geldt vanaf de volgende levering') }
+    } catch (e) { setError(e.message); setFields(e.fields || {}) } finally { setBusy(false) }
   }
 
   return (
@@ -875,7 +879,29 @@ function Abonnement({ id, me }) {
                   </section>
                   <section className="bh-card">
                     <h2>Bezorging</h2>
-                    <p>{a.ship_name}<br />{a.ship_street} {a.ship_house_number}{a.ship_house_addition ? ` ${a.ship_house_addition}` : ''}<br />{postcode(a.ship_postcode)} {a.ship_city}</p>
+                    {!adres ? (
+                      <>
+                        <p>{a.ship_name}<br />{a.ship_street} {a.ship_house_number}{a.ship_house_addition ? ` ${a.ship_house_addition}` : ''}<br />{postcode(a.ship_postcode)} {a.ship_city}</p>
+                        {live && (
+                          <button type="button" className="bh-btn" onClick={() => setAdres({ postcode: a.ship_postcode || '', houseNumber: a.ship_house_number || '', addition: a.ship_house_addition || '', street: a.ship_street || '', city: a.ship_city || '' })}>
+                            Adres wijzigen
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <form className="bh-address-form" onSubmit={(e) => { e.preventDefault(); post('adres', { adres }) }} noValidate>
+                        <Field label="Postcode" value={adres.postcode} onChange={setA('postcode')} error={fields.postcode} />
+                        <Field label="Huisnummer" value={adres.houseNumber} onChange={setA('houseNumber')} error={fields.houseNumber} />
+                        <Field label="Toevoeging" value={adres.addition} onChange={setA('addition')} />
+                        <Field label="Straat" value={adres.street} onChange={setA('street')} error={fields.street} />
+                        <Field label="Plaats" value={adres.city} onChange={setA('city')} error={fields.city} />
+                        <p className="bh-muted">Geldt vanaf de volgende levering. Al aangemaakte leveringen houden het oude adres.</p>
+                        <div className="bh-actions">
+                          <button className="bh-btn bh-btn-primary" disabled={busy}>Opslaan</button>
+                          <button type="button" className="bh-btn" disabled={busy} onClick={() => { setAdres(null); setFields({}) }}>Annuleren</button>
+                        </div>
+                      </form>
+                    )}
                   </section>
                   <section className="bh-card">
                     <h2>Betaling</h2>

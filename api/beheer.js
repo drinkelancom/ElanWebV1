@@ -414,8 +414,8 @@ async function subscriptionAction(sql, res, admin, body) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return sendJson(res, 400, { error: 'Onbekend abonnement' })
   const r = body.actie === 'verlengen'
     ? await verleng(sql, id, admin.name, { force: true })
-    : await wijzig(sql, id, body.actie, admin.name, { frequentie: body.frequentie, reden: body.reden })
-  if (!r.ok) return sendJson(res, 409, { error: r.error })
+    : await wijzig(sql, id, body.actie, admin.name, { frequentie: body.frequentie, reden: body.reden, adres: body.adres })
+  if (!r.ok) return sendJson(res, r.fields ? 400 : 409, { error: r.error, fields: r.fields })
   return sendJson(res, 200, await subscriptionDetail(sql, id))
 }
 

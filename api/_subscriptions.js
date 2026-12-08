@@ -119,6 +119,26 @@ const ACTIONS = {
   overslaan: { from: ['actief'], text: 'Volgende levering overgeslagen' },
   frequentie: { from: ['actief', 'gepauzeerd'], text: 'Frequentie gewijzigd' },
   opzeggen: { from: ['actief', 'gepauzeerd'], text: 'Opgezegd' },
+  adres: { from: ['actief', 'gepauzeerd'], text: 'Bezorgadres gewijzigd' },
+}
+
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+
+/* Nieuw bezorgadres controleren; geeft { address } of { fields }. Alleen NL. */
+export function checkAddress(a = {}) {
+  const address = {
+    postcode: clean(a.postcode, 7).toUpperCase().replace(/\s/g, ''),
+    houseNumber: clean(a.houseNumber, 5),
+    addition: clean(a.addition, 10) || null,
+    street: clean(a.street, 100),
+    city: clean(a.city, 80),
+  }
+  const fields = {}
+  if (!/^[1-9][0-9]{3}[A-Z]{2}$/.test(address.postcode)) fields.postcode = 'Vul een Nederlandse postcode in'
+  if (!/^[0-9]{1,5}$/.test(address.houseNumber)) fields.houseNumber = 'Vul je huisnummer in'
+  if (!address.street) fields.street = 'Vul je straat in'
+  if (!address.city) fields.city = 'Vul je plaats in'
+  return Object.keys(fields).length ? { fields } : { address }
 }
 
 /* Wijziging door klant of beheer. by = 'klant' of de naam van de beheerder. */
@@ -144,6 +164,13 @@ export async function wijzig(sql, id, actie, by, extra = {}) {
     if (f === s.frequency) return { ok: true }
     await sql`UPDATE subscriptions SET frequency = ${f} WHERE id = ${id}::uuid`
     message = `Frequentie gewijzigd naar ${FREQ_TEXT[f]}`
+  } else if (actie === 'adres') {
+    const { address: a, fields } = checkAddress(extra.adres)
+    if (fields) return { ok: false, error: 'Controleer het adres', fields }
+    await sql`UPDATE subscriptions SET ship_street = ${a.street}, ship_house_number = ${a.houseNumber},
+              ship_house_addition = ${a.addition}::text, ship_postcode = ${a.postcode}, ship_city = ${a.city}
+              WHERE id = ${id}::uuid`
+    message = `Bezorgadres gewijzigd naar ${a.street} ${a.houseNumber}${a.addition ? ' ' + a.addition : ''}, ${a.postcode.slice(0, 4)} ${a.postcode.slice(4)} ${a.city}`
   } else if (actie === 'opzeggen') {
     const reden = typeof extra.reden === 'string' ? extra.reden.trim().slice(0, 300) : ''
     await sql`UPDATE subscriptions SET status = 'opgezegd', canceled_at = now(), cancel_reason = ${reden || null}::text WHERE id = ${id}::uuid`

@@ -110,6 +110,10 @@ const TEXT = {
     mineFrequency: 'Frequentie',
     minePrice: 'Prijs',
     mineAddress: 'Bezorgadres',
+    mineAddressEdit: 'Adres wijzigen',
+    mineAddressSave: 'Adres opslaan',
+    mineAddressCancel: 'Annuleren',
+    mineAddressNote: 'Het nieuwe adres geldt vanaf je volgende levering.',
     mineSkip: 'Volgende levering overslaan',
     minePause: 'Pauzeren',
     mineResume: 'Hervatten',
@@ -220,6 +224,10 @@ const TEXT = {
     mineFrequency: 'Frequency',
     minePrice: 'Price',
     mineAddress: 'Delivery address',
+    mineAddressEdit: 'Change address',
+    mineAddressSave: 'Save address',
+    mineAddressCancel: 'Cancel',
+    mineAddressNote: 'The new address applies from your next delivery.',
     mineSkip: 'Skip next delivery',
     minePause: 'Pause',
     mineResume: 'Resume',
@@ -791,6 +799,32 @@ export function AboCheckoutPage({ hash }) {
   return <CheckoutPage key={f} abo={f} />
 }
 
+/* Adres wijzigen in Mijn abonnement, met dezelfde automatische aanvulling als bij afrekenen. */
+function AddressForm({ initial, busy, errors, onSave, onCancel }) {
+  const { s } = useText()
+  const [a, setA] = useState(initial)
+  const set = (k) => (e) => setA((x) => ({ ...x, [k]: e.target.value }))
+  useAddressLookup(a.postcode, a.houseNumber, (found) => setA((x) => ({ ...x, ...found })))
+  return (
+    <form className="sc-form sc-mine-address" onSubmit={(e) => { e.preventDefault(); onSave(a) }} noValidate>
+      <div className="sc-row sc-row-3">
+        <Field label={s.postcode} autoComplete="postal-code" value={a.postcode} onChange={set('postcode')} error={errors.postcode} />
+        <Field label={s.houseNumber} inputMode="numeric" value={a.houseNumber} onChange={set('houseNumber')} error={errors.houseNumber} />
+        <Field label={s.addition} value={a.addition} onChange={set('addition')} />
+      </div>
+      <div className="sc-row">
+        <Field label={s.street} autoComplete="address-line1" value={a.street} onChange={set('street')} error={errors.street} />
+        <Field label={s.city} autoComplete="address-level2" value={a.city} onChange={set('city')} error={errors.city} />
+      </div>
+      <p className="sc-test">{s.mineAddressNote}</p>
+      <div className="sc-mine-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>{s.mineAddressSave}</button>
+        <button type="button" className="btn btn-outline" disabled={busy} onClick={onCancel}>{s.mineAddressCancel}</button>
+      </div>
+    </form>
+  )
+}
+
 /* ---------- Mijn abonnement: #/shop/mijn-abonnement?t=… ---------- */
 export function ManagePage({ hash }) {
   const { s } = useText()
@@ -802,6 +836,8 @@ export function ManagePage({ hash }) {
   const [saved, setSaved] = useState(false)
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [fields, setFields] = useState({})
 
   useEffect(() => {
     if (!token) { setState({ status: 'missing', data: null }); return }
@@ -812,7 +848,7 @@ export function ManagePage({ hash }) {
   }, [token])
 
   const act = async (actie, extra = {}) => {
-    setBusy(true); setError(''); setSaved(false)
+    setBusy(true); setError(''); setSaved(false); setFields({})
     try {
       const res = await fetch('/api/shop-abonnement', {
         method: 'POST',
@@ -820,10 +856,11 @@ export function ManagePage({ hash }) {
         body: JSON.stringify({ t: token, actie, ...extra }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || s.error)
+      if (!res.ok) { setFields(data.fields || {}); throw new Error(data.error || s.error) }
       setState({ status: 'ok', data })
       setSaved(true)
       setAsking(false)
+      setEditing(false)
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
 
@@ -847,8 +884,23 @@ export function ManagePage({ hash }) {
           <dl className="sc-totals">
             {d.status === 'actief' && <div><dt>{s.aboNext}</dt><dd>{dateText(d.next_delivery, lang)}</dd></div>}
             <div><dt>{s.minePrice}</dt><dd>{cents(d.price_cents)} {s.aboPer}</dd></div>
-            <div><dt>{s.mineAddress}</dt><dd className="sc-mine-addr">{address[0]}<br />{address[1]}</dd></div>
+            <div>
+              <dt>{s.mineAddress}</dt>
+              <dd className="sc-mine-addr">
+                {address[0]}<br />{address[1]}
+                {live && !editing && <><br /><button type="button" className="sc-link" onClick={() => { setEditing(true); setSaved(false) }}>{s.mineAddressEdit}</button></>}
+              </dd>
+            </div>
           </dl>
+          {editing && (
+            <AddressForm
+              busy={busy}
+              errors={fields}
+              initial={{ postcode: d.ship_postcode || '', houseNumber: d.ship_house_number || '', addition: d.ship_house_addition || '', street: d.ship_street || '', city: d.ship_city || '' }}
+              onSave={(adres) => act('adres', { adres })}
+              onCancel={() => { setEditing(false); setFields({}); setError('') }}
+            />
+          )}
           {d.status === 'gepauzeerd' && <p className="sc-note">{s.minePausedNote}</p>}
           {d.status === 'opgezegd' && <p className="sc-note">{s.mineCanceledNote}</p>}
 
