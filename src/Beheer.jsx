@@ -623,7 +623,7 @@ function Kortingscodes() {
       <h1 className="bh-h1">Kortingscodes</h1>
       <section className="bh-card">
         <h2>Nieuwe code</h2>
-        <form className="bh-stock-form" onSubmit={submit} noValidate>
+        <form className="bh-stock-form bh-code-form" onSubmit={submit} noValidate>
           <Field label="Code" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="WELKOM10" error={fields.code} required />
           <label className="bh-field"><span>Soort</span>
             <select value={form.soort} onChange={set('soort')}>

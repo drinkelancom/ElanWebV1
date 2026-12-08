@@ -287,7 +287,7 @@ function DiscountField({ discount, setDiscount, lines, email, delivery }) {
   return (
     <div className="sc-code-field">
       <div className="sc-code-row">
-        <input aria-label={s.codeLabel} placeholder={s.codeLabel} value={code} autoCapitalize="characters"
+        <input aria-label={s.codeLabel} placeholder={s.codeLabel} value={code} autoCapitalize="characters" autoFocus
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (code.trim()) check(code) } }} />
         <button type="button" className="sc-code-btn" disabled={busy || !code.trim()} onClick={() => check(code)}>

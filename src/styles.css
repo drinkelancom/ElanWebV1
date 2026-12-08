@@ -1830,7 +1830,7 @@ ul { list-style: none; }
 .sc-vat { font-size: 14px; }
 .sc-discount dd { color: var(--green-dark); font-weight: 600; }
 .sc-code { font-family: ui-monospace, Menlo, monospace; font-size: .9em; font-weight: 700; letter-spacing: .02em; }
-.sc-code-toggle { display: block; margin: 0 0 12px; }
+.sc-code-toggle { display: block; margin: 0 0 12px; text-align: left; }
 .sc-code-field { margin: 0 0 16px; }
 .sc-code-row { display: flex; gap: 8px; }
 .sc-code-row input {
@@ -2035,6 +2035,10 @@ tr.is-off .bh-code { text-decoration: line-through; }
 
 .bh-stock-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
 .bh-field { display: grid; gap: 4px; }
+.bh-code-form { align-items: start; }
+.bh-code-form .bh-field { grid-template-rows: auto 44px auto; }
+.bh-code-form .bh-check { min-height: 44px; margin-top: 23px; }
+.bh-code-form > .bh-btn { margin-top: 23px; height: 44px; }
 .bh-field > span { font-size: 14px; font-weight: 600; }
 
 .bh-auth { min-height: 100vh; display: grid; place-items: center; background: #f6f1e4; padding: 24px 16px; }
