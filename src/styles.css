@@ -1828,6 +1828,23 @@ ul { list-style: none; }
 .sc-total dt { color: var(--ink); font-weight: 700; font-size: 18px; }
 .sc-total dd { font-weight: 800; font-size: 26px; font-family: 'Zodiak', Georgia, serif; }
 .sc-vat { font-size: 14px; }
+.sc-discount dd { color: var(--green-dark); font-weight: 600; }
+.sc-code { font-family: ui-monospace, Menlo, monospace; font-size: .9em; font-weight: 700; letter-spacing: .02em; }
+.sc-code-toggle { display: block; margin: 0 0 12px; }
+.sc-code-field { margin: 0 0 16px; }
+.sc-code-row { display: flex; gap: 8px; }
+.sc-code-row input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px;
+  background: #fdfaf3; font: inherit; font-size: 16px; text-transform: uppercase; color: var(--ink);
+}
+.sc-code-row input:focus { outline: none; border-color: var(--green); }
+.sc-code-btn {
+  height: 48px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: none;
+  font: inherit; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.sc-code-btn:disabled { opacity: .45; cursor: default; }
+.sc-code-on { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--green-dark); font-weight: 600; }
+.sc-code-on .sc-link { margin: 0; }
 .sc-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
 .sc-mini li { display: flex; justify-content: space-between; gap: 12px; }
 
@@ -2012,6 +2029,9 @@ ul { list-style: none; }
 .bh-timeline small, .bh-timeline time { color: var(--grey); font-size: 13px; white-space: nowrap; }
 .bh-refund { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
 .bh-check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.bh-code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .02em; }
+tr.is-off td { color: var(--grey); }
+tr.is-off .bh-code { text-decoration: line-through; }
 
 .bh-stock-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
 .bh-field { display: grid; gap: 4px; }

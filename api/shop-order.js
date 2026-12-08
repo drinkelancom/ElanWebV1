@@ -8,23 +8,29 @@
  * aan prijzen meestuurt wordt genegeerd. Klant, bestelling, regels, tijdlijn
  * en betaling gaan in één SQL-statement erin, dus alles of niets.
  *
+ * Optioneel: discountCode. De code wordt bij het plaatsen opnieuw gecontroleerd,
+ * nu ook met het e-mailadres (eenmaal per klant, alleen eerste bestelling).
+ *
  * Antwoord: { number, ref, paymentUrl }. De ref is het geheime kenmerk van
  * de betaling; daarmee haalt de klant later de status op.
+ *
+ * POST /api/shop-order?actie=korting → { code, items, email?, delivery? }
+ * controleert een code voor het afrekenscherm en geeft de nieuwe bedragen.
  */
 
 import { randomBytes } from 'node:crypto'
 import { requireShop, shopConfig, sendJson, readJson, debugDetail } from './_shop.js'
 import { getSql } from './_db.js'
 import { quote } from './_pricing.js'
+import { checkDiscount, discountLabel, normalizeCode } from './_discount.js'
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const POSTCODE = /^[1-9][0-9]{3}\s?[A-Za-z]{2}$/
 const HOUSE_NUMBER = /^[0-9]{1,5}$/
 
-function validate(body) {
-  const errors = {}
-  const items = Array.isArray(body.items) ? body.items.slice(0, 10) : []
+function mergeItems(raw) {
+  const items = Array.isArray(raw) ? raw.slice(0, 10) : []
   const merged = new Map()
   for (const it of items) {
     const slug = str(it?.slug, 40)
@@ -32,6 +38,50 @@ function validate(body) {
     if (!slug || !Number.isInteger(qty) || qty < 1 || qty > 50) continue
     merged.set(slug, Math.min(50, (merged.get(slug) || 0) + qty))
   }
+  return merged
+}
+
+/* Regels met prijs en voorraad uit de database, of { error, status }. */
+async function loadLines(sql, merged) {
+  const slugs = [...merged.keys()]
+  const products = await sql`
+    SELECT p.slug, p.sku, p.name, p.price_cents, p.vat_rate, p.sold_online, p.active,
+           COALESCE((SELECT SUM(delta) FROM stock_movements m WHERE m.product = p.slug), 0)::int AS stock
+    FROM products p WHERE p.slug = ANY(${slugs})`
+  const lines = []
+  for (const slug of slugs) {
+    const p = products.find((x) => x.slug === slug)
+    const qty = merged.get(slug)
+    if (!p || !p.sold_online || !p.active || p.price_cents == null) {
+      return { error: `${p?.name || slug} is niet online te koop` }
+    }
+    if (p.stock < qty) return { error: `Nog ${Math.max(0, p.stock)} op voorraad van ${p.name}` }
+    lines.push({ ...p, quantity: qty })
+  }
+  return { lines }
+}
+
+const forQuote = (lines) => lines.map((l) => ({ unit_price_cents: l.price_cents, quantity: l.quantity, vat_rate: l.vat_rate }))
+
+async function checkCode(req, res) {
+  const body = readJson(req)
+  const merged = mergeItems(body.items)
+  if (merged.size === 0) return sendJson(res, 400, { error: 'Je winkelwagen is leeg' })
+  const sql = getSql()
+  const { lines, error } = await loadLines(sql, merged)
+  if (error) return sendJson(res, 409, { error })
+  const email = str(body.email, 120).toLowerCase()
+  const delivery = body.delivery === 'ophalen' ? 'ophalen' : 'bezorgen'
+  const plain = quote(forQuote(lines), delivery)
+  const result = await checkDiscount(sql, body.code, { subtotal: plain.subtotal, email: EMAIL.test(email) ? email : null })
+  if (!result.ok) return sendJson(res, 422, { error: result.error })
+  const totals = quote(forQuote(lines), delivery, result.code)
+  return sendJson(res, 200, { code: result.code.code, label: discountLabel(result.code), ...totals })
+}
+
+function validate(body) {
+  const errors = {}
+  const merged = mergeItems(body.items)
   if (merged.size === 0) errors.items = 'Je winkelwagen is leeg'
 
   const c = body.customer || {}
@@ -62,12 +112,19 @@ function validate(body) {
   }
   if (body.acceptTerms !== true) errors.acceptTerms = 'Ga akkoord met de voorwaarden'
 
-  return { errors, merged, customer, delivery, address, newsletter: body.newsletter === true }
+  return { errors, merged, customer, delivery, address, newsletter: body.newsletter === true, code: normalizeCode(body.discountCode) }
 }
 
 export default async function handler(req, res) {
   if (!requireShop(res)) return
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Alleen POST' })
+  const actie = req.query?.actie ?? new URL(req.url, 'http://x').searchParams.get('actie')
+  if (actie === 'korting') {
+    try { return await checkCode(req, res) } catch (err) {
+      console.error('shop-order korting', err)
+      return sendJson(res, 500, { error: 'Controleren lukte niet, probeer het opnieuw', ...debugDetail(err) })
+    }
+  }
 
   const input = validate(readJson(req))
   if (Object.keys(input.errors).length) return sendJson(res, 400, { error: 'Controleer je gegevens', fields: input.errors })
@@ -79,26 +136,17 @@ export default async function handler(req, res) {
 
   const sql = getSql()
   try {
-    const slugs = [...input.merged.keys()]
-    const products = await sql`
-      SELECT p.slug, p.sku, p.name, p.price_cents, p.vat_rate, p.sold_online, p.active,
-             COALESCE((SELECT SUM(delta) FROM stock_movements m WHERE m.product = p.slug), 0)::int AS stock
-      FROM products p WHERE p.slug = ANY(${slugs})`
+    const { lines, error } = await loadLines(sql, input.merged)
+    if (error) return sendJson(res, 409, { error })
 
-    const lines = []
-    for (const slug of slugs) {
-      const p = products.find((x) => x.slug === slug)
-      const qty = input.merged.get(slug)
-      if (!p || !p.sold_online || !p.active || p.price_cents == null) {
-        return sendJson(res, 409, { error: `${p?.name || slug} is niet online te koop` })
-      }
-      if (p.stock < qty) {
-        return sendJson(res, 409, { error: `Nog ${Math.max(0, p.stock)} op voorraad van ${p.name}` })
-      }
-      lines.push({ ...p, quantity: qty })
+    let code = null
+    if (input.code) {
+      const subtotal = quote(forQuote(lines), input.delivery).subtotal
+      const result = await checkDiscount(sql, input.code, { subtotal, email: input.customer.email })
+      if (!result.ok) return sendJson(res, 422, { error: result.error, fields: { discountCode: result.error } })
+      code = result.code
     }
-
-    const totals = quote(lines.map((l) => ({ unit_price_cents: l.price_cents, quantity: l.quantity, vat_rate: l.vat_rate })), input.delivery)
+    const totals = quote(forQuote(lines), input.delivery, code)
     const ref = 'nep_' + randomBytes(18).toString('base64url')
     const { customer: c, address: a, delivery } = input
     const bezorgen = delivery === 'bezorgen'
@@ -116,11 +164,12 @@ export default async function handler(req, res) {
       ), o AS (
         INSERT INTO orders (customer_id, delivery_method, ship_name, ship_street, ship_house_number,
                             ship_house_addition, ship_postcode, ship_city,
-                            subtotal_cents, shipping_cents, total_cents, vat_cents, test_mode)
+                            subtotal_cents, shipping_cents, discount_cents, discount_code, total_cents, vat_cents, test_mode)
         SELECT c.id, ${delivery}::text, ${c.firstName + ' ' + c.lastName}::text,
                ${bezorgen ? a.street : null}::text, ${bezorgen ? a.houseNumber : null}::text,
                ${bezorgen ? a.addition : null}::text, ${bezorgen ? a.postcode : null}::text, ${bezorgen ? a.city : null}::text,
-               ${totals.subtotal}::int, ${totals.shipping}::int, ${totals.total}::int, ${totals.vat}::int, true
+               ${totals.subtotal}::int, ${totals.shipping}::int, ${totals.discount}::int,
+               ${code ? code.code : null}::text, ${totals.total}::int, ${totals.vat}::int, true
         FROM c
         RETURNING id, number
       ), i AS (
@@ -132,7 +181,7 @@ export default async function handler(req, res) {
              AS x(product, sku, name, price, qty, vat)
       ), e AS (
         INSERT INTO order_events (order_id, type, message)
-        SELECT o.id, 'geplaatst', 'Bestelling geplaatst via de webshop' FROM o
+        SELECT o.id, 'geplaatst', ${code ? `Bestelling geplaatst via de webshop, met code ${code.code} (${discountLabel(code)})` : 'Bestelling geplaatst via de webshop'}::text FROM o
       ), p AS (
         INSERT INTO payments (order_id, provider, provider_ref, status, amount_cents, test_mode)
         SELECT o.id, 'nep', ${ref}::text, 'open', ${totals.total}::int, true FROM o

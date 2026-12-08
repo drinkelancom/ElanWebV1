@@ -182,6 +182,23 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- Kortingscodes. Soort: percentage (value = hele procenten), bedrag (value =
+-- centen) of verzending (gratis verzending, value = 0). Hoe vaak een code is
+-- gebruikt volgt uit de bestellingen zelf (orders.discount_code), dus een
+-- geannuleerde bestelling geeft de code weer vrij.
+ALTER TABLE discount_codes DROP CONSTRAINT IF EXISTS discount_codes_kind_check;
+ALTER TABLE discount_codes ADD CONSTRAINT discount_codes_kind_check CHECK (kind IN ('percentage', 'bedrag', 'verzending'));
+ALTER TABLE discount_codes DROP CONSTRAINT IF EXISTS discount_codes_value_check;
+ALTER TABLE discount_codes ADD CONSTRAINT discount_codes_value_check CHECK (value >= 0);
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS description text;
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS valid_from date;
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS min_order_cents integer NOT NULL DEFAULT 0;
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS once_per_customer boolean NOT NULL DEFAULT true;
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS first_order_only boolean NOT NULL DEFAULT false;
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS created_by text;
+ALTER TABLE discount_codes ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS orders_discount_idx ON orders (discount_code) WHERE discount_code IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status);
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
 CREATE INDEX IF NOT EXISTS stock_movements_product_idx ON stock_movements (product);

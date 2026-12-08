@@ -23,7 +23,7 @@ const validRef = (ref) => typeof ref === 'string' && /^nep_[A-Za-z0-9_-]{20,40}$
 async function summary(sql, ref) {
   const [order] = await sql`
     SELECT o.id, o.number, o.status, o.delivery_method, o.subtotal_cents, o.shipping_cents,
-           o.total_cents, o.vat_cents, o.created_at, o.paid_at, o.ship_postcode, o.ship_city,
+           o.total_cents, o.vat_cents, o.discount_cents, o.discount_code, o.created_at, o.paid_at, o.ship_postcode, o.ship_city,
            p.status AS payment_status, p.provider, c.first_name, c.email
     FROM payments p
     JOIN orders o ON o.id = p.order_id

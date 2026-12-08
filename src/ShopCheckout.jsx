@@ -34,6 +34,11 @@ const TEXT = {
     shippingCalc: 'Wordt berekend',
     total: 'Totaal',
     vatIncl: 'inclusief 9% btw',
+    discount: 'Korting',
+    codeLabel: 'Kortingscode',
+    codeApply: 'Toepassen',
+    codeRemove: 'Verwijderen',
+    codeChecking: 'Controleren…',
     freeShipping: 'Je verzending is gratis',
     toCheckout: 'Afrekenen',
     checkoutTitle: 'Afrekenen',
@@ -99,6 +104,11 @@ const TEXT = {
     shippingCalc: 'Calculated at checkout',
     total: 'Total',
     vatIncl: 'including 9% VAT',
+    discount: 'Discount',
+    codeLabel: 'Discount code',
+    codeApply: 'Apply',
+    codeRemove: 'Remove',
+    codeChecking: 'Checking…',
     freeShipping: 'Your shipping is free',
     toCheckout: 'Checkout',
     checkoutTitle: 'Checkout',
@@ -222,16 +232,70 @@ export function CartPill() {
   )
 }
 
-function Totals({ subtotal }) {
+function Totals({ subtotal, discount }) {
   const { s } = useText()
-  const free = subtotal >= FREE_SHIPPING_FROM
+  const free = subtotal >= FREE_SHIPPING_FROM || discount?.shippingDiscount > 0 || (discount && discount.shipping === 0)
+  const total = discount ? discount.total / 100 : subtotal
   return (
     <dl className="sc-totals">
       <div><dt>{s.subtotal}</dt><dd>{euro(subtotal)}</dd></div>
+      {discount && discount.discount > 0 && (
+        <div className="sc-discount"><dt>{s.discount} <span className="sc-code">{discount.code}</span></dt><dd>− {cents(discount.discount)}</dd></div>
+      )}
       <div><dt>{s.shipping}</dt><dd className={free ? 'sc-free' : ''}>{free ? s.free : s.shippingCalc}</dd></div>
-      <div className="sc-total"><dt>{s.total}</dt><dd>{euro(subtotal)}</dd></div>
+      <div className="sc-total"><dt>{s.total}</dt><dd>{euro(total)}</dd></div>
       <div className="sc-vat"><dt>{s.vatIncl}</dt><dd /></div>
     </dl>
+  )
+}
+
+/* ---------- Kortingscode bij het afrekenen ---------- */
+function DiscountField({ discount, setDiscount, lines, email, delivery }) {
+  const { s } = useText()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const items = lines.map((l) => ({ slug: l.slug, qty: l.qty }))
+  const itemsKey = JSON.stringify(items)
+
+  const check = async (value) => {
+    setBusy(true); setError('')
+    try {
+      const res = await fetch('/api/shop-order?actie=korting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: value, items, email, delivery }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) { setDiscount(data); setCode('') } else { setDiscount(null); setError(data.error || s.error) }
+    } catch { setError(s.error) } finally { setBusy(false) }
+  }
+
+  // Wagen of bezorging veranderd: bedragen opnieuw laten uitrekenen.
+  useEffect(() => { if (discount) check(discount.code) }, [itemsKey, delivery]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (discount) {
+    return (
+      <p className="sc-code-on">
+        <span>✓ <span className="sc-code">{discount.code}</span> · {discount.label}</span>
+        <button type="button" className="sc-link" onClick={() => setDiscount(null)}>{s.codeRemove}</button>
+      </p>
+    )
+  }
+  if (!open) return <button type="button" className="sc-link sc-code-toggle" onClick={() => setOpen(true)}>{s.codeLabel}?</button>
+  return (
+    <div className="sc-code-field">
+      <div className="sc-code-row">
+        <input aria-label={s.codeLabel} placeholder={s.codeLabel} value={code} autoCapitalize="characters"
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (code.trim()) check(code) } }} />
+        <button type="button" className="sc-code-btn" disabled={busy || !code.trim()} onClick={() => check(code)}>
+          {busy ? s.codeChecking : s.codeApply}
+        </button>
+      </div>
+      {error && <p className="sc-error" role="alert">{error}</p>}
+    </div>
   )
 }
 
@@ -332,6 +396,7 @@ export function CheckoutPage() {
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState('idle')
   const [message, setMessage] = useState('')
+  const [discount, setDiscount] = useState(null)
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   useAddressLookup(form.postcode, form.houseNumber, (a) => setForm((f) => ({ ...f, ...a })))
@@ -355,6 +420,7 @@ export function CheckoutPage() {
           address: { postcode: form.postcode, houseNumber: form.houseNumber, addition: form.addition, street: form.street, city: form.city },
           newsletter: form.newsletter,
           acceptTerms: form.acceptTerms,
+          discountCode: discount?.code || undefined,
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -363,6 +429,7 @@ export function CheckoutPage() {
         return
       }
       setErrors(data.fields || {})
+      if (data.fields?.discountCode) setDiscount(null)
       setMessage(data.error || s.error)
       setStatus('idle')
     } catch {
@@ -437,9 +504,10 @@ export function CheckoutPage() {
                 <li key={l.slug}><span>{l.qty} × {l.name}</span><span>{euro(l.line)}</span></li>
               ))}
             </ul>
-            <Totals subtotal={subtotal} />
+            <DiscountField discount={discount} setDiscount={setDiscount} lines={lines} email={form.email} delivery={form.delivery} />
+            <Totals subtotal={subtotal} discount={discount} />
             <button type="submit" className="btn btn-primary btn-block" disabled={status === 'sending'}>
-              {status === 'sending' ? s.placing : `${s.placeOrder} · ${euro(subtotal)}`}
+              {status === 'sending' ? s.placing : `${s.placeOrder} · ${discount ? cents(discount.total) : euro(subtotal)}`}
             </button>
             {message && <p className="sc-error" role="alert">{message}</p>}
             <p className="sc-test">{s.testNote}</p>
@@ -477,6 +545,9 @@ function OrderItems({ data }) {
         ))}
       </ul>
       <dl className="sc-totals">
+        {data.discount_cents > 0 && (
+          <div className="sc-discount"><dt>{s.discount} <span className="sc-code">{data.discount_code}</span></dt><dd>− {cents(data.discount_cents)}</dd></div>
+        )}
         <div><dt>{s.shipping}</dt><dd className={data.shipping_cents ? '' : 'sc-free'}>{data.shipping_cents ? cents(data.shipping_cents) : s.free}</dd></div>
         <div className="sc-total"><dt>{s.total}</dt><dd>{cents(data.total_cents)}</dd></div>
         <div className="sc-vat"><dt>{s.vatIncl}</dt><dd>{cents(data.vat_cents)}</dd></div>

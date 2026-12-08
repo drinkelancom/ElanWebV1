@@ -134,6 +134,7 @@ const NAV = [
   ['#/beheer/bestellingen', 'Bestellingen', (r) => r.startsWith('bestelling')],
   ['#/beheer/klanten', 'Klanten', (r) => r.startsWith('klant')],
   ['#/beheer/voorraad', 'Voorraad', (r) => r === 'voorraad'],
+  ['#/beheer/kortingscodes', 'Kortingscodes', (r) => r === 'kortingscodes'],
 ]
 
 function Layout({ route, me, onLogout, children }) {
@@ -317,6 +318,9 @@ function Bestelling({ nummer, me }) {
                     </ul>
                     <dl className="bh-sum">
                       <div><dt>Subtotaal</dt><dd>{eur(o.subtotal_cents)}</dd></div>
+                      {o.discount_code && (
+                        <div><dt>Korting <a href="#/beheer/kortingscodes" className="bh-code">{o.discount_code}</a></dt><dd>{o.discount_cents ? `− ${eur(o.discount_cents)}` : 'gratis verzending'}</dd></div>
+                      )}
                       <div><dt>Verzending</dt><dd>{o.shipping_cents ? eur(o.shipping_cents) : 'Gratis'}</dd></div>
                       <div><dt>Btw 9% (inbegrepen)</dt><dd>{eur(o.vat_cents)}</dd></div>
                       <div className="bh-sum-total"><dt>Totaal</dt><dd>{eur(o.total_cents)}</dd></div>
@@ -574,6 +578,112 @@ function Voorraad() {
   )
 }
 
+/* ---------- Kortingscodes ---------- */
+
+const SOORT = { percentage: 'Percentage', bedrag: 'Vast bedrag', verzending: 'Gratis verzending' }
+const LEEG = { code: '', soort: 'percentage', waarde: '', omschrijving: '', vanaf: '', tot: '', maxGebruik: '', minBedrag: '', eenmaalPerKlant: true, alleenEerste: false }
+
+function waardeTekst(d) {
+  if (d.kind === 'percentage') return `${d.value}%`
+  if (d.kind === 'bedrag') return eur(d.value)
+  return 'Gratis verzending'
+}
+
+function geldigTekst(d) {
+  if (d.valid_from && d.valid_until) return `${datum(d.valid_from)} – ${datum(d.valid_until)}`
+  if (d.valid_until) return `t/m ${datum(d.valid_until)}`
+  if (d.valid_from) return `vanaf ${datum(d.valid_from)}`
+  return 'altijd'
+}
+
+function Kortingscodes() {
+  const [state, , setData] = useData('kortingscodes')
+  const [form, setForm] = useState(LEEG)
+  const [fields, setFields] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true); setError(''); setFields({})
+    try {
+      setData(await api('kortingscode', { method: 'POST', body: form }))
+      setForm(LEEG)
+    } catch (err) { setError(err.message); setFields(err.fields || {}) } finally { setBusy(false) }
+  }
+
+  const toggle = async (code, actief) => {
+    try { setData(await api('kortingscode-actief', { method: 'POST', body: { code, actief } })) }
+    catch (err) { setError(err.message) }
+  }
+
+  return (
+    <>
+      <h1 className="bh-h1">Kortingscodes</h1>
+      <section className="bh-card">
+        <h2>Nieuwe code</h2>
+        <form className="bh-stock-form" onSubmit={submit} noValidate>
+          <Field label="Code" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="WELKOM10" error={fields.code} required />
+          <label className="bh-field"><span>Soort</span>
+            <select value={form.soort} onChange={set('soort')}>
+              {Object.entries(SOORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          {form.soort !== 'verzending' && (
+            <Field label={form.soort === 'percentage' ? 'Korting (%)' : 'Korting (€)'} inputMode="decimal" value={form.waarde} onChange={set('waarde')} error={fields.waarde} required />
+          )}
+          <Field label="Minimum bestelbedrag (€)" inputMode="decimal" value={form.minBedrag} onChange={set('minBedrag')} placeholder="geen" error={fields.minBedrag} />
+          <Field label="Geldig vanaf" type="date" value={form.vanaf} onChange={set('vanaf')} />
+          <Field label="Geldig t/m" type="date" value={form.tot} onChange={set('tot')} error={fields.tot} />
+          <Field label="Max. keer te gebruiken" type="number" min="1" value={form.maxGebruik} onChange={set('maxGebruik')} placeholder="onbeperkt" error={fields.maxGebruik} />
+          <Field label="Omschrijving (intern)" value={form.omschrijving} onChange={set('omschrijving')} placeholder="bv. Instagram-actie mei" />
+          <label className="bh-check"><input type="checkbox" checked={form.eenmaalPerKlant} onChange={set('eenmaalPerKlant')} /> Eenmaal per klant</label>
+          <label className="bh-check"><input type="checkbox" checked={form.alleenEerste} onChange={set('alleenEerste')} /> Alleen eerste bestelling</label>
+          <button className="bh-btn bh-btn-primary" disabled={busy}>Code aanmaken</button>
+        </form>
+        {error && <p className="bh-error" role="alert">{error}</p>}
+      </section>
+
+      <Loading state={state}>
+        {(codes) => (
+          <section className="bh-card">
+            <h2>Alle codes</h2>
+            {codes.length ? (
+              <div className="bh-table-wrap">
+                <table className="bh-table">
+                  <thead><tr><th>Code</th><th>Korting</th><th>Voorwaarden</th><th>Geldig</th><th className="num">Gebruikt</th><th className="num">Omzet</th><th className="num">Gegeven korting</th><th /></tr></thead>
+                  <tbody>
+                    {codes.map((d) => (
+                      <tr key={d.code} className={d.active ? '' : 'is-off'}>
+                        <td><strong className="bh-code">{d.code}</strong>{d.description && <small>{d.description}</small>}</td>
+                        <td>{waardeTekst(d)}</td>
+                        <td>{[
+                          d.min_order_cents ? `vanaf ${eur(d.min_order_cents)}` : null,
+                          d.once_per_customer ? 'eenmaal per klant' : null,
+                          d.first_order_only ? 'alleen eerste bestelling' : null,
+                        ].filter(Boolean).join(' · ') || '—'}</td>
+                        <td>{geldigTekst(d)}</td>
+                        <td className="num">{d.gebruikt}{d.max_uses ? ` / ${d.max_uses}` : ''}</td>
+                        <td className="num">{eur(d.omzet)}</td>
+                        <td className="num">{eur(d.korting)}</td>
+                        <td className="num">
+                          <button type="button" className="bh-btn" onClick={() => toggle(d.code, !d.active)}>{d.active ? 'Uitzetten' : 'Aanzetten'}</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="bh-muted">Nog geen kortingscodes.</p>}
+            <p className="bh-muted">Gebruikt telt alle bestellingen met de code behalve geannuleerde. Omzet en gegeven korting tellen alleen betaalde bestellingen.</p>
+          </section>
+        )}
+      </Loading>
+    </>
+  )
+}
+
 /* ---------- Root ---------- */
 
 export default function Beheer({ hash }) {
@@ -622,6 +732,7 @@ export default function Beheer({ hash }) {
   else if (section === 'klanten') page = <Klanten />
   else if (section === 'klant' && id) page = <Klant key={id} id={id} />
   else if (section === 'voorraad') page = <Voorraad />
+  else if (section === 'kortingscodes') page = <Kortingscodes />
   else page = <Overzicht />
 
   return <Layout route={path} me={auth.me} onLogout={logout}>{page}</Layout>

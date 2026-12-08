@@ -10,6 +10,7 @@
 
 import { requireShop, sendJson, readJson, debugDetail } from './_shop.js'
 import { getSql } from './_db.js'
+import { normalizeCode } from './_discount.js'
 import {
   hashPassword, verifyPassword, sameSecret, newSessionToken, sessionCookie, clearCookie,
   sessionDays, tokenFromRequest, currentAdmin, sha256, MAX_FAILED, LOCK_MINUTES,
@@ -315,6 +316,58 @@ async function setThreshold(sql, res, body) {
   return stock(sql, res)
 }
 
+/* ---------- Kortingscodes ---------- */
+
+async function discountList(sql, res) {
+  const codes = await sql`
+    SELECT d.code, d.kind, d.value, d.description, d.valid_from, d.valid_until, d.max_uses,
+           d.min_order_cents, d.once_per_customer, d.first_order_only, d.active, d.created_by, d.created_at,
+           COUNT(o.id) FILTER (WHERE o.status <> 'geannuleerd')::int AS gebruikt,
+           COUNT(o.id) FILTER (WHERE o.status = ANY(${PAID}))::int AS betaald,
+           COALESCE(SUM(o.total_cents) FILTER (WHERE o.status = ANY(${PAID})), 0)::int AS omzet,
+           COALESCE(SUM(o.discount_cents) FILTER (WHERE o.status = ANY(${PAID})), 0)::int AS korting
+    FROM discount_codes d LEFT JOIN orders o ON o.discount_code = d.code
+    GROUP BY d.code
+    ORDER BY d.active DESC, d.created_at DESC`
+  return sendJson(res, 200, codes)
+}
+
+async function addDiscount(sql, res, admin, body) {
+  const code = normalizeCode(body.code)
+  const kind = ['percentage', 'bedrag', 'verzending'].includes(body.soort) ? body.soort : ''
+  const raw = Number(String(body.waarde ?? '').replace(',', '.'))
+  const value = kind === 'percentage' ? Math.round(raw) : kind === 'bedrag' ? Math.round(raw * 100) : 0
+  const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null)
+  const maxUses = body.maxGebruik === '' || body.maxGebruik == null ? null : Number(body.maxGebruik)
+  const minOrder = body.minBedrag === '' || body.minBedrag == null ? 0 : Math.round(Number(String(body.minBedrag).replace(',', '.')) * 100)
+
+  const fields = {}
+  if (!/^[A-Z0-9_-]{3,30}$/.test(code)) fields.code = '3 tot 30 tekens: letters, cijfers, - of _'
+  if (!kind) fields.soort = 'Kies een soort korting'
+  if (kind === 'percentage' && !(value >= 1 && value <= 100)) fields.waarde = 'Tussen 1 en 100 procent'
+  if (kind === 'bedrag' && !(value >= 1 && value <= 100000)) fields.waarde = 'Vul een bedrag in'
+  if (maxUses != null && !(Number.isInteger(maxUses) && maxUses >= 1)) fields.maxGebruik = 'Leeg of een heel getal'
+  if (!(Number.isInteger(minOrder) && minOrder >= 0)) fields.minBedrag = 'Leeg of een bedrag'
+  if (date(body.tot) && date(body.vanaf) && body.tot < body.vanaf) fields.tot = 'Ligt vóór de startdatum'
+  if (Object.keys(fields).length) return sendJson(res, 400, { error: 'Controleer de code', fields })
+
+  const rows = await sql`
+    INSERT INTO discount_codes (code, kind, value, description, valid_from, valid_until, max_uses,
+                                min_order_cents, once_per_customer, first_order_only, created_by)
+    VALUES (${code}, ${kind}, ${value}::int, ${str(body.omschrijving, 200) || null}::text, ${date(body.vanaf)}::date,
+            ${date(body.tot)}::date, ${maxUses}::int, ${minOrder}::int, ${body.eenmaalPerKlant !== false}::boolean,
+            ${body.alleenEerste === true}::boolean, ${admin.name}::text)
+    ON CONFLICT (code) DO NOTHING RETURNING code`
+  if (!rows.length) return sendJson(res, 409, { error: 'Deze code bestaat al', fields: { code: 'Bestaat al' } })
+  return discountList(sql, res)
+}
+
+async function toggleDiscount(sql, res, body) {
+  const code = normalizeCode(body.code)
+  await sql`UPDATE discount_codes SET active = ${body.actief === true}::boolean WHERE code = ${code}`
+  return discountList(sql, res)
+}
+
 /* ---------- Router ---------- */
 
 export default async function handler(req, res) {
@@ -352,12 +405,15 @@ export default async function handler(req, res) {
       }
       if (actie === 'klanten-csv') return await customersCsv(sql, res)
       if (actie === 'voorraad') return await stock(sql, res)
+      if (actie === 'kortingscodes') return await discountList(sql, res)
     } else {
       if (actie === 'status') return await setStatus(sql, res, admin, body)
       if (actie === 'terugbetalen') return await refund(sql, res, admin, body)
       if (actie === 'notitie') return await addNote(sql, res, admin, body)
       if (actie === 'voorraad') return await addStock(sql, res, admin, body)
       if (actie === 'ondergrens') return await setThreshold(sql, res, body)
+      if (actie === 'kortingscode') return await addDiscount(sql, res, admin, body)
+      if (actie === 'kortingscode-actief') return await toggleDiscount(sql, res, body)
     }
     return sendJson(res, 404, { error: 'Onbekende actie' })
   } catch (err) {
