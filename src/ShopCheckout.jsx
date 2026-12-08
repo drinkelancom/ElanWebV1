@@ -90,6 +90,7 @@ const TEXT = {
     aboPer: 'per levering',
     aboSave: (euroText) => `Je bespaart ${euroText} per case, verzending altijd gratis`,
     aboStart: 'Abonnement starten',
+    aboPlace: 'Abonnement starten en betalen',
     aboFine: 'Geen minimale looptijd. Pauzeren, overslaan of opzeggen kan altijd.',
     aboCheckoutTitle: 'Abonnement afsluiten',
     aboLine: (f) => `Voordeelcase, 12× 500 ml · ${f === 'week' ? 'elke week' : 'elke maand'}`,
@@ -199,6 +200,7 @@ const TEXT = {
     aboPer: 'per delivery',
     aboSave: (euroText) => `You save ${euroText} per case, shipping always free`,
     aboStart: 'Start subscription',
+    aboPlace: 'Start subscription and pay',
     aboFine: 'No minimum term. Pause, skip or cancel at any time.',
     aboCheckoutTitle: 'Start your subscription',
     aboLine: (f) => `Value case, 12× 500 ml · ${f === 'week' ? 'every week' : 'every month'}`,
@@ -595,7 +597,7 @@ export function CheckoutPage({ abo = null }) {
             <Totals subtotal={subtotal} discount={discount} freeShipping={!!abo} />
             {abo && <p className="sc-abo-then">{s.aboThen(euro(aboPrice), abo)}</p>}
             <button type="submit" className="btn btn-primary btn-block" disabled={status === 'sending'}>
-              {status === 'sending' ? s.placing : `${s.placeOrder} · ${discount ? cents(discount.total) : euro(subtotal)}`}
+              {status === 'sending' ? s.placing : `${abo ? s.aboPlace : s.placeOrder} · ${discount ? cents(discount.total) : euro(subtotal)}`}
             </button>
             {message && <p className="sc-error" role="alert">{message}</p>}
             <p className="sc-test">{s.testNote}</p>
@@ -830,7 +832,7 @@ export function ManagePage({ hash }) {
 
   const d = state.data
   const live = d.status === 'actief' || d.status === 'gepauzeerd'
-  const address = [`${d.ship_street} ${d.ship_house_number}${d.ship_house_addition ? ' ' + d.ship_house_addition : ''}`, `${d.ship_postcode} ${d.ship_city}`]
+  const address = [`${d.ship_street} ${d.ship_house_number}${d.ship_house_addition ? ' ' + d.ship_house_addition : ''}`, `${String(d.ship_postcode || '').replace(/^(\d{4})([A-Z]{2})$/, '$1 $2')} ${d.ship_city}`]
 
   return (
     <section className="section sc-page">
